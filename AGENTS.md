@@ -52,12 +52,17 @@ src/tests/     → Mirror component structure
 - Static JSON file for optimal performance
 
 ## Screen Share (privado)
-- Página escondida em `/reuniao` — noindex, fora do sitemap, sem link no site
+- Páginas escondidas: `/reuniao` (sala) e `/reuniao/admin` (painel) — noindex,
+  fora do sitemap, sem link no site
 - Sinalização WebRTC no binário Go de `signaling/` (salas + relay), rodando
-  no MESMO container: nginx serve o estático e faz proxy de `/reuniao/ws`
-  para `127.0.0.1:8080` (ver `docker-entrypoint.sh`)
-- Senha: env `SCREENSHARE_PASSWORD` no container — sem ela, todo join é
-  negado (fail closed). Comparação em tempo constante
+  no MESMO container: nginx serve o estático e faz proxy de `/reuniao/ws` e
+  `/reuniao/admin/api/` para `127.0.0.1:8080` (ver `docker-entrypoint.sh`)
+- Acesso por CHAVE por amigo, criada/revogada no painel admin (secret gerado
+  pelo servidor, ~79 bits, mostrado uma única vez; no store só bcrypt).
+  Senha de admin definida no primeiro acesso a `/reuniao/admin` (setup),
+  com rate limit de 5 tentativas/min no login
+- Persistência: `keys.json` em `/data` (VOLUME no Dockerfile — monte no
+  CasaOS; sem volume, perde o cadastro ao recriar o container)
 - Mídia é P2P (nada passa pelo servidor); STUN público, sem TURN — se algum
   amigo não conectar (NAT simétrico), o próximo passo é um coturn
 - Modelo glare-free: quem assiste dispara a conexão para quem compartilha

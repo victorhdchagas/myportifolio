@@ -12,13 +12,14 @@ package main
 
 import (
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
+	"sort"
 	"sync"
 	"time"
 
@@ -109,6 +110,24 @@ func (h *Hub) Relay(room, from, to string, data json.RawMessage) error {
 	return p.sender.SendJSON(serverMsg{Type: "relay", From: from, Data: data})
 }
 
+// RoomState é o resumo que o painel admin mostra (salas ativas).
+type RoomState struct {
+	Name  string `json:"name"`
+	Peers int    `json:"peers"`
+}
+
+// Rooms lista as salas ativas e quantos peers há em cada uma.
+func (h *Hub) Rooms() []RoomState {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := make([]RoomState, 0, len(h.rooms))
+	for name, peers := range h.rooms {
+		out = append(out, RoomState{Name: name, Peers: len(peers)})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
 func (h *Hub) broadcastLocked(room, exceptID string, msg serverMsg) {
 	for id, p := range h.rooms[room] {
 		if id == exceptID {
@@ -121,15 +140,7 @@ func (h *Hub) broadcastLocked(room, exceptID string, msg serverMsg) {
 }
 
 // ---------------------------------------------------------------------------
-// Senha e IDs.
-
-// CheckPassword compara em tempo constante. Sem senha configurada, nega tudo.
-func CheckPassword(got, want string) bool {
-	if want == "" {
-		return false
-	}
-	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
-}
+// IDs.
 
 // NewID gera um id hex de 16 chars (8 bytes aleatórios).
 func NewID() string {
@@ -207,7 +218,7 @@ func (errSlowConsumerStruct) Error() string { return "consumidor lento, mensagem
 
 var errSlowConsumer error = errSlowConsumerStruct{}
 
-func handleWS(hub *Hub, password string, w http.ResponseWriter, r *http.Request) {
+func handleWS(hub *Hub, store *Store, w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Printf("ws: upgrade falhou: %v", err)
@@ -250,7 +261,7 @@ func handleWS(hub *Hub, password string, w http.ResponseWriter, r *http.Request)
 		stopPump()
 	}
 
-	// Primeira mensagem obrigatoriamente é join com a senha.
+	// Primeira mensagem obrigatoriamente é join com a chave de acesso.
 	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
 	var first clientMsg
 	if err := conn.ReadJSON(&first); err != nil || first.Type != "join" {
@@ -261,9 +272,12 @@ func handleWS(hub *Hub, password string, w http.ResponseWriter, r *http.Request)
 		fail("sala obrigatória")
 		return
 	}
-	if !CheckPassword(first.Pass, password) {
-		fail("senha inválida")
+	if rec, ok := store.CheckKey(first.Pass); !ok {
+		fail("chave de acesso inválida")
 		return
+	} else {
+		log.Printf("join: %s entrou na sala %q", rec.Name, first.Room)
+		store.TouchKeyBySecret(first.Pass, time.Time{})
 	}
 	room := first.Room
 	id := NewID()
@@ -312,27 +326,46 @@ func closeIfOpen(conn *websocket.Conn) {
 }
 
 // ---------------------------------------------------------------------------
-// main.
+// Rotas e main.
+
+// buildMux monta o roteamento: WS em /reuniao/ws, API admin em
+// /reuniao/admin/api/*. O nginx roteia os dois paths pra cá.
+func buildMux(store *Store, hub *Hub) *http.ServeMux {
+	api := &AdminAPI{
+		store:    store,
+		hub:      hub,
+		sessions: NewSessions(12 * time.Hour),
+		loginRL:  NewRateLimiter(),
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/reuniao/ws", func(w http.ResponseWriter, r *http.Request) {
+		handleWS(hub, store, w, r)
+	})
+	mux.HandleFunc("/reuniao/admin/api/", api.handle)
+	return mux
+}
 
 func main() {
 	addr := flag.String("addr", envOr("SCREENSHARE_ADDR", ":8080"), "endereço de escuta")
+	dataDir := flag.String("data", envOr("SCREENSHARE_DATA_DIR", "/data"), "diretório do keys.json (volume)")
 	flag.Parse()
 
-	password := os.Getenv("SCREENSHARE_PASSWORD")
-	if password == "" {
-		// Não derruba o container: a página funciona, mas ninguém entra.
-		log.Printf("aviso: SCREENSHARE_PASSWORD não configurada — todo join será negado")
+	if err := EnsureDir(*dataDir); err != nil {
+		log.Fatalf("diretório de dados %s inacessível: %v (monte o volume no CasaOS)", *dataDir, err)
+	}
+	store, err := OpenStore(filepath.Join(*dataDir, "keys.json"))
+	if err != nil {
+		log.Fatalf("abrir store: %v", err)
+	}
+	if !store.AdminConfigured() {
+		log.Printf("aviso: admin não configurado — acesse /reuniao/admin no primeiro uso para definir a senha")
 	}
 
 	hub := &Hub{rooms: make(map[string]map[string]*peer)}
-	// Qualquer path serve: o nginx é quem roteia (location = /reuniao/ws) e
-	// este processo só é alcançável de dentro do container.
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		handleWS(hub, password, w, r)
-	})
 
-	log.Printf("signaling escutando em %s", *addr)
-	if err := http.ListenAndServe(*addr, nil); err != nil {
+	log.Printf("signaling escutando em %s (dados em %s)", *addr, *dataDir)
+	if err := http.ListenAndServe(*addr, buildMux(store, hub)); err != nil {
 		log.Fatalf("servidor caiu: %v", err)
 	}
 }

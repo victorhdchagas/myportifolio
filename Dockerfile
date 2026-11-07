@@ -46,6 +46,10 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh
 
+# Persistência do cadastro de chaves/admin (keys.json). Monte um volume aqui
+# no CasaOS — sem ele, tudo se perde ao recriar o container.
+VOLUME ["/data"]
+
 # Expose port 80
 EXPOSE 80
 

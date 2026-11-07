@@ -143,24 +143,6 @@ func TestLeaveNotificaELimpaSala(t *testing.T) {
 	h.mu.Unlock()
 }
 
-func TestCheckPassword(t *testing.T) {
-	cases := []struct {
-		got, want string
-		ok        bool
-	}{
-		{"certa", "certa", true},
-		{"errada", "certa", false},
-		{"qualquer", "", false}, // sem senha configurada: fail closed
-		{"", "certa", false},
-		{"", "", false},
-	}
-	for _, c := range cases {
-		if got := CheckPassword(c.got, c.want); got != c.ok {
-			t.Errorf("CheckPassword(%q, %q) = %v, queria %v", c.got, c.want, got, c.ok)
-		}
-	}
-}
-
 func TestNewIDUnicoEHex(t *testing.T) {
 	seen := make(map[string]bool)
 	for i := 0; i < 100; i++ {

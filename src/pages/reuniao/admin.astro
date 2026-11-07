@@ -1,0 +1,532 @@
+---
+// Painel admin do compartilhamento de tela: cria/revoga chaves de acesso
+// dos amigos, mostra último uso e salas ativas. Rota escondida (noindex,
+// fora do sitemap), como /reuniao.
+//
+// Primeiro acesso define a senha de administrador (setup); depois dela, só
+// login. A API fica no servidor Go (nginx roteia /reuniao/admin/api/).
+---
+
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Reunião — admin</title>
+    <meta name="description" content="Sala privada" />
+  </head>
+
+  <body>
+    <!-- Setup: primeiro acesso define a senha de admin -->
+    <section id="setup-view" class="card" hidden>
+      <h1>Primeiro acesso</h1>
+      <p class="status">Defina a senha de administrador (mín. 8 caracteres).</p>
+      <p id="setup-error" class="status" hidden></p>
+      <form id="setup-form">
+        <label>
+          Senha
+          <input id="setup-pass" type="password" autocomplete="new-password" required minlength="8" />
+        </label>
+        <label>
+          Confirmar senha
+          <input id="setup-pass2" type="password" autocomplete="new-password" required />
+        </label>
+        <button type="submit">Definir senha</button>
+      </form>
+    </section>
+
+    <!-- Login -->
+    <section id="login-view" class="card" hidden>
+      <h1>Admin</h1>
+      <p id="login-error" class="status" hidden></p>
+      <form id="login-form">
+        <label>
+          Senha
+          <input id="login-pass" type="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit">Entrar</button>
+      </form>
+    </section>
+
+    <!-- Painel -->
+    <section id="panel-view" hidden>
+      <header>
+        <h1>Chaves de acesso</h1>
+        <button id="logout-btn" class="secondary">Sair</button>
+      </header>
+
+      <p id="panel-error" class="status" hidden></p>
+
+      <form id="new-key-form" class="inline-form">
+        <input id="new-key-name" placeholder="nome do amigo" autocomplete="off" required />
+        <button type="submit">Nova chave</button>
+      </form>
+
+      <!-- secret recém-criado: mostrado UMA vez -->
+      <div id="secret-box" class="secret-box" hidden>
+        <p>Chave criada — copie e envie pro amigo. Ela não aparece de novo:</p>
+        <code id="secret-text"></code>
+        <button id="copy-secret" class="secondary">Copiar</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th>Criada</th>
+            <th>Último uso</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="keys-body">
+          <tr>
+            <td colspan="4" class="empty">carregando…</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Salas ativas</h2>
+      <ul id="rooms-list" class="rooms"></ul>
+    </section>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#fafafa, #141414);
+    --panel: light-dark(#ffffff, #1f1f1f);
+    --text: light-dark(#1a1a1a, #eee);
+    --muted: light-dark(#666, #999);
+    --accent: light-dark(#c8511b, #ff8a50);
+    --border: light-dark(#ddd, #333);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family:
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2rem 1rem;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2rem;
+    width: min(22rem, 100%);
+  }
+
+  #panel-view {
+    width: 100%;
+    max-width: 48rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  #panel-view header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 1.3rem;
+  }
+
+  h2 {
+    font-size: 1rem;
+    margin: 0.5rem 0 0;
+  }
+
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .inline-form {
+    flex-direction: row;
+  }
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  input {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.55rem 0.7rem;
+    font-size: 1rem;
+  }
+
+  .inline-form input {
+    flex: 1;
+  }
+
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 0.55rem 1rem;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+
+  button.secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  button.danger {
+    background: transparent;
+    color: #d33;
+    border: 1px solid #d35;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.8rem;
+  }
+
+  .status {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  .secret-box {
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    align-items: flex-start;
+  }
+
+  .secret-box p {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  .secret-box code {
+    font-size: 1.1rem;
+    letter-spacing: 0.05em;
+    word-break: break-all;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  th,
+  td {
+    text-align: left;
+    padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9rem;
+  }
+
+  th {
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  td.empty {
+    color: var(--muted);
+    text-align: center;
+    padding: 1.2rem;
+  }
+
+  .rooms {
+    list-style: none;
+    margin: 0.3rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .rooms li {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.5rem 0.8rem;
+    font-size: 0.9rem;
+  }
+
+  .rooms .muted {
+    color: var(--muted);
+  }
+</style>
+
+<script>
+  const API = '/reuniao/admin/api'
+
+  const el = {
+    setupView: document.getElementById('setup-view')!,
+    setupForm: document.getElementById('setup-form') as HTMLFormElement,
+    setupPass: document.getElementById('setup-pass') as HTMLInputElement,
+    setupPass2: document.getElementById('setup-pass2') as HTMLInputElement,
+    setupError: document.getElementById('setup-error')!,
+    loginView: document.getElementById('login-view')!,
+    loginForm: document.getElementById('login-form') as HTMLFormElement,
+    loginPass: document.getElementById('login-pass') as HTMLInputElement,
+    loginError: document.getElementById('login-error')!,
+    panelView: document.getElementById('panel-view')!,
+    panelError: document.getElementById('panel-error')!,
+    logoutBtn: document.getElementById('logout-btn')!,
+    newKeyForm: document.getElementById('new-key-form') as HTMLFormElement,
+    newKeyName: document.getElementById('new-key-name') as HTMLInputElement,
+    secretBox: document.getElementById('secret-box')!,
+    secretText: document.getElementById('secret-text')!,
+    copySecret: document.getElementById('copy-secret')!,
+    keysBody: document.getElementById('keys-body')!,
+    roomsList: document.getElementById('rooms-list')!,
+  }
+
+  function show(view: 'setup' | 'login' | 'panel') {
+    el.setupView.hidden = view !== 'setup'
+    el.loginView.hidden = view !== 'login'
+    el.panelView.hidden = view !== 'panel'
+  }
+
+  function setError(target: HTMLElement, msg: string) {
+    target.textContent = msg
+    target.hidden = !msg
+  }
+
+  async function api(method: string, path: string, body?: unknown) {
+    const resp = await fetch(API + path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    if (resp.status === 401) {
+      show('login')
+      throw new Error('não autenticado')
+    }
+    const data = resp.status === 204 ? null : await resp.json().catch(() => null)
+    if (!resp.ok) {
+      throw new Error((data as { error?: string })?.error ?? `erro ${resp.status}`)
+    }
+    return data
+  }
+
+  function fmtDate(iso?: string) {
+    if (!iso) return '—'
+    return new Date(iso).toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  }
+
+  interface KeyRecord {
+    id: string
+    name: string
+    created: string
+    lastUsed?: string
+  }
+
+  async function loadKeys() {
+    try {
+      const data = (await api('GET', '/keys')) as { keys: KeyRecord[] }
+      el.keysBody.textContent = ''
+      if (!data.keys.length) {
+        const tr = document.createElement('tr')
+        tr.innerHTML = '<td colspan="4" class="empty">nenhuma chave — crie a primeira acima</td>'
+        el.keysBody.appendChild(tr)
+        return
+      }
+      for (const k of data.keys) {
+        const tr = document.createElement('tr')
+
+        const name = document.createElement('td')
+        name.textContent = k.name
+
+        const created = document.createElement('td')
+        created.textContent = fmtDate(k.created)
+
+        const used = document.createElement('td')
+        used.textContent = fmtDate(k.lastUsed)
+
+        const action = document.createElement('td')
+        action.style.textAlign = 'right'
+        const btn = document.createElement('button')
+        btn.className = 'danger'
+        btn.textContent = 'revogar'
+        btn.addEventListener('click', async () => {
+          if (!confirm(`Revogar a chave de ${k.name}?`)) return
+          try {
+            await api('DELETE', `/keys/${k.id}`)
+            await loadKeys()
+          } catch (e) {
+            setError(el.panelError, (e as Error).message)
+          }
+        })
+        action.appendChild(btn)
+
+        tr.append(name, created, used, action)
+        el.keysBody.appendChild(tr)
+      }
+    } catch (e) {
+      if ((e as Error).message !== 'não autenticado') setError(el.panelError, (e as Error).message)
+    }
+  }
+
+  interface RoomState {
+    name: string
+    peers: number
+  }
+
+  async function loadRooms() {
+    try {
+      const data = (await api('GET', '/rooms')) as { rooms: RoomState[] }
+      el.roomsList.textContent = ''
+      if (!data.rooms.length) {
+        const li = document.createElement('li')
+        li.className = 'muted'
+        li.textContent = 'ninguém online'
+        el.roomsList.appendChild(li)
+        return
+      }
+      for (const r of data.rooms) {
+        const li = document.createElement('li')
+        const strong = document.createElement('strong')
+        strong.textContent = r.name
+        li.append(strong, ` — ${r.peers} online`)
+        el.roomsList.appendChild(li)
+      }
+    } catch {
+      // silencioso: salas é bônus
+    }
+  }
+
+  function loadPanel() {
+    setError(el.panelError, '')
+    el.secretBox.hidden = true
+    void loadKeys()
+    void loadRooms()
+  }
+
+  // ---------------------------------------------------------------------
+  // Boot: status decide a view
+  // ---------------------------------------------------------------------
+
+  async function boot() {
+    try {
+      const s = (await api('GET', '/status')) as { setup: boolean; authed: boolean }
+      if (!s.setup) show('setup')
+      else if (!s.authed) show('login')
+      else {
+        show('panel')
+        loadPanel()
+      }
+    } catch {
+      show('login')
+    }
+  }
+
+  el.setupForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault()
+    setError(el.setupError, '')
+    if (el.setupPass.value !== el.setupPass2.value) {
+      setError(el.setupError, 'as senhas não conferem')
+      return
+    }
+    try {
+      await api('POST', '/setup', { password: el.setupPass.value })
+      show('panel')
+      loadPanel()
+    } catch (e) {
+      setError(el.setupError, (e as Error).message)
+    }
+  })
+
+  el.loginForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault()
+    setError(el.loginError, '')
+    try {
+      await api('POST', '/login', { password: el.loginPass.value })
+      el.loginPass.value = ''
+      show('panel')
+      loadPanel()
+    } catch (e) {
+      setError(el.loginError, (e as Error).message)
+    }
+  })
+
+  el.logoutBtn.addEventListener('click', async () => {
+    await api('POST', '/logout').catch(() => {})
+    show('login')
+  })
+
+  el.newKeyForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault()
+    setError(el.panelError, '')
+    const name = el.newKeyName.value.trim()
+    if (!name) return
+    try {
+      const data = (await api('POST', '/keys', { name })) as { secret: string }
+      el.newKeyName.value = ''
+      el.secretText.textContent = data.secret
+      el.secretBox.hidden = false
+      await loadKeys()
+    } catch (e) {
+      setError(el.panelError, (e as Error).message)
+    }
+  })
+
+  el.copySecret.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(el.secretText.textContent ?? '')
+      el.copySecret.textContent = 'Copiado!'
+      setTimeout(() => (el.copySecret.textContent = 'Copiar'), 2000)
+    } catch {
+      // clipboard bloqueado — o texto fica visível pra copiar à mão
+    }
+  })
+
+  // atualiza salas de tempos em tempos enquanto o painel está aberto
+  setInterval(() => {
+    if (!el.panelView.hidden) void loadRooms()
+  }, 10000)
+
+  void boot()
+</script>
