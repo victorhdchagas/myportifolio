@@ -1,0 +1,580 @@
+---
+// Página PRIVADA de compartilhamento de tela — sem link em lugar nenhum do
+// site, noindex e fora do sitemap. A senha é validada pelo servidor Go de
+// sinalização (env SCREENSHARE_PASSWORD) na conexão do WebSocket.
+//
+// Modelo WebRTC sem glare: quem ASSISTE dispara a conexão para quem
+// COMPARTILHA (viewer dials sharer). Cada par (assistente → sharer) tem seu
+// próprio PC; offers só fluem nessa direção, então nunca colidem.
+---
+
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Reunião</title>
+    <meta name="description" content="Sala privada" />
+  </head>
+
+  <body>
+    <!-- Card de entrada -->
+    <section id="join-card" class="card">
+      <h1>Reunião</h1>
+      <p id="join-status" class="status" hidden></p>
+      <form id="join-form">
+        <label>
+          Sala
+          <input id="room-input" name="room" autocomplete="off" required />
+        </label>
+        <label>
+          Senha
+          <input id="pass-input" type="password" autocomplete="off" required />
+        </label>
+        <button type="submit">Entrar</button>
+      </form>
+    </section>
+
+    <!-- Sala -->
+    <section id="room-view" hidden>
+      <header>
+        <span id="conn-status" class="status">conectando…</span>
+        <span id="peer-count"></span>
+        <button id="share-btn">Compartilhar tela</button>
+        <button id="leave-btn" class="secondary">Sair</button>
+      </header>
+      <div id="share-error" class="status" hidden></div>
+      <div id="videos" class="videos"></div>
+    </section>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#fafafa, #141414);
+    --panel: light-dark(#ffffff, #1f1f1f);
+    --text: light-dark(#1a1a1a, #eee);
+    --muted: light-dark(#666, #999);
+    --accent: light-dark(#c8511b, #ff8a50);
+    --border: light-dark(#ddd, #333);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family:
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2rem;
+    width: min(22rem, 100%);
+  }
+
+  .card h1 {
+    margin: 0 0 1rem;
+    font-size: 1.4rem;
+  }
+
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  input {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.55rem 0.7rem;
+    font-size: 1rem;
+  }
+
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 0.55rem 1rem;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+
+  button.secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .status {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin: 0 0 0.8rem;
+  }
+
+  #room-view {
+    width: 100%;
+    max-width: 72rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  #room-view header {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    flex-wrap: wrap;
+  }
+
+  #room-view .status {
+    margin: 0;
+  }
+
+  .videos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 1rem;
+  }
+
+  .tile {
+    position: relative;
+    background: #000;
+    border-radius: 10px;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+  }
+
+  .tile video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  .tile .tile-label {
+    position: absolute;
+    left: 0.5rem;
+    bottom: 0.5rem;
+    background: rgb(0 0 0 / 60%);
+    color: #fff;
+    font-size: 0.75rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 6px;
+  }
+
+  .tile.empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed var(--border);
+    background: var(--panel);
+  }
+
+  .tile.empty span {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+</style>
+
+<script>
+  const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+
+  const el = {
+    joinCard: document.getElementById('join-card')!,
+    joinForm: document.getElementById('join-form') as HTMLFormElement,
+    joinStatus: document.getElementById('join-status')!,
+    roomInput: document.getElementById('room-input') as HTMLInputElement,
+    passInput: document.getElementById('pass-input') as HTMLInputElement,
+    roomView: document.getElementById('room-view')!,
+    connStatus: document.getElementById('conn-status')!,
+    peerCount: document.getElementById('peer-count')!,
+    shareBtn: document.getElementById('share-btn') as HTMLButtonElement,
+    leaveBtn: document.getElementById('leave-btn')!,
+    shareError: document.getElementById('share-error')!,
+    videos: document.getElementById('videos')!,
+  }
+
+  // ------------------------------------------------------------------------
+  // Estado
+  // ------------------------------------------------------------------------
+
+  let ws: WebSocket | null = null
+  let me = ''
+  let room = ''
+  let pass = ''
+
+  // peerId → { in: PC em que ASSISTO este peer, out: PC em que este peer ME
+  // assiste, tile: <div> do vídeo }
+  const peers = new Map<
+    string,
+    {
+      in: Conn | null
+      out: Conn | null
+      tile: HTMLDivElement
+    }
+  >()
+
+  let displayStream: MediaStream | null = null
+
+  // ------------------------------------------------------------------------
+  // Utilidades
+  // ------------------------------------------------------------------------
+
+  function send(msg: unknown) {
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg))
+  }
+
+  function relay(to: string, data: unknown) {
+    send({ type: 'relay', to, data })
+  }
+
+  function setJoinStatus(text: string, isError = false) {
+    el.joinStatus.textContent = text
+    el.joinStatus.hidden = !text
+    el.joinStatus.style.color = isError ? '#d33' : ''
+  }
+
+  function setShareError(text: string) {
+    el.shareError.textContent = text
+    el.shareError.hidden = !text
+  }
+
+  function updatePeerCount() {
+    el.peerCount.textContent = `${peers.size + 1} na sala`
+  }
+
+  function ensurePeer(id: string) {
+    let p = peers.get(id)
+    if (!p) {
+      const tile = document.createElement('div')
+      tile.className = 'tile empty'
+      const span = document.createElement('span')
+      span.textContent = 'aguardando vídeo…'
+      tile.appendChild(span)
+      el.videos.appendChild(tile)
+      p = { in: null, out: null, tile }
+      peers.set(id, p)
+      updatePeerCount()
+    }
+    return p
+  }
+
+  function attachStream(id: string, stream: MediaStream) {
+    const p = ensurePeer(id)
+    if (p.tile.dataset.streamId === stream.id) return // já anexada (2º track)
+    p.tile.dataset.streamId = stream.id
+    p.tile.classList.remove('empty')
+    p.tile.textContent = ''
+    const video = document.createElement('video')
+    video.autoplay = true
+    video.playsInline = true
+    video.muted = true // autoplay exige; quem quer som clica no controls
+    video.controls = true
+    video.srcObject = stream
+    const label = document.createElement('div')
+    label.className = 'tile-label'
+    label.textContent = id.slice(0, 4)
+    p.tile.append(video, label)
+  }
+
+  function clearStream(id: string) {
+    const p = peers.get(id)
+    if (!p) return
+    delete p.tile.dataset.streamId
+    p.tile.classList.add('empty')
+    p.tile.textContent = ''
+    const span = document.createElement('span')
+    span.textContent = 'sem vídeo'
+    p.tile.appendChild(span)
+  }
+
+  function removePeer(id: string) {
+    const p = peers.get(id)
+    if (!p) return
+    p.in?.pc.close()
+    p.out?.pc.close()
+    p.tile.remove()
+    peers.delete(id)
+    updatePeerCount()
+  }
+
+  // Conn embrulha um RTCPeerConnection com fila de candidatos ICE: eles podem
+  // chegar antes do remote description (via relay), aí ficam pendentes.
+  interface Conn {
+    pc: RTCPeerConnection
+    setRemote(sdp: RTCSessionDescriptionInit): Promise<void>
+    addCandidate(c: RTCIceCandidateInit): void
+  }
+
+  function createConn(id: string, leg: 'in' | 'out'): Conn {
+    const pc = new RTCPeerConnection(ICE)
+    const pending: RTCIceCandidateInit[] = []
+    let hasRemote = false
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate) relay(id, { kind: 'candidate', leg, c: ev.candidate.toJSON() })
+    }
+    return {
+      pc,
+      async setRemote(sdp) {
+        await pc.setRemoteDescription(sdp)
+        hasRemote = true
+        while (pending.length) await pc.addIceCandidate(pending.shift()!).catch(() => {})
+      },
+      addCandidate(c) {
+        if (hasRemote) pc.addIceCandidate(c).catch(() => {})
+        else pending.push(c)
+      },
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Fluxo: eu ASSISTO um sharer (eu sou offerer)
+  // ------------------------------------------------------------------------
+
+  async function dialSharer(id: string) {
+    const p = ensurePeer(id)
+    if (p.in) {
+      p.in.pc.close()
+      p.in = null
+      clearStream(id)
+    }
+    const conn = createConn(id, 'in')
+    p.in = conn
+    conn.pc.addTransceiver('video', { direction: 'recvonly' })
+    conn.pc.addTransceiver('audio', { direction: 'recvonly' })
+    conn.pc.ontrack = (ev) => {
+      if (ev.streams[0]) attachStream(id, ev.streams[0])
+    }
+    conn.pc.onconnectionstatechange = () => {
+      if (conn.pc.connectionState === 'failed') clearStream(id)
+    }
+    await conn.pc.setLocalDescription()
+    relay(id, { kind: 'offer', sdp: conn.pc.localDescription })
+  }
+
+  // ------------------------------------------------------------------------
+  // Fluxo: um viewer discou para MIM (eu sou answerer, mando minha tela)
+  // ------------------------------------------------------------------------
+
+  async function answerViewer(id: string, sdp: RTCSessionDescriptionInit) {
+    const p = ensurePeer(id)
+    if (p.out) {
+      p.out.pc.close()
+      p.out = null
+    }
+    const conn = createConn(id, 'out')
+    p.out = conn
+    if (displayStream) {
+      for (const t of displayStream.getTracks()) conn.pc.addTrack(t, displayStream)
+    }
+    await conn.setRemote(sdp)
+    await conn.pc.setLocalDescription()
+    relay(id, { kind: 'answer', sdp: conn.pc.localDescription })
+  }
+
+  // ------------------------------------------------------------------------
+  // Compartilhar / parar
+  // ------------------------------------------------------------------------
+
+  async function startShare() {
+    setShareError('')
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setShareError('Este navegador não suporta compartilhamento de tela.')
+      return
+    }
+    try {
+      displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: true,
+      })
+    } catch {
+      setShareError('Permissão de captura negada.')
+      return
+    }
+    displayStream.getVideoTracks()[0]?.addEventListener('ended', () => void stopShare())
+    el.shareBtn.textContent = 'Parar compartilhamento'
+    el.shareBtn.classList.add('secondary')
+    send({ type: 'sharing', value: true })
+  }
+
+  async function stopShare() {
+    displayStream?.getTracks().forEach((t) => t.stop())
+    displayStream = null
+    el.shareBtn.textContent = 'Compartilhar tela'
+    el.shareBtn.classList.remove('secondary')
+    send({ type: 'sharing', value: false })
+    for (const p of peers.values()) {
+      if (p.out) {
+        p.out.pc.close()
+        p.out = null
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // WebSocket
+  // ------------------------------------------------------------------------
+
+  function wsURL() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+    return `${proto}://${location.host}/reuniao/ws`
+  }
+
+  function connect(r: string, password: string) {
+    room = r
+    pass = password
+    el.joinCard.hidden = true
+    el.roomView.hidden = false
+    el.connStatus.textContent = 'conectando…'
+    ws = new WebSocket(wsURL())
+
+    ws.addEventListener('open', () => {
+      send({ type: 'join', room, pass })
+    })
+
+    ws.addEventListener('message', (ev) => {
+      try {
+        const msg = JSON.parse(ev.data as string)
+        void handleServerMessage(msg).catch((err) => console.error(err))
+      } catch {
+        // mensagem inválida — ignora
+      }
+    })
+
+    ws.addEventListener('close', () => {
+      teardown()
+      el.roomView.hidden = true
+      el.joinCard.hidden = false
+      setJoinStatus('Desconectado.', true)
+    })
+  }
+
+  async function handleServerMessage(msg: Record<string, unknown>) {
+    switch (msg.type) {
+      case 'joined': {
+        me = msg.id as string
+        el.connStatus.textContent = `sala "${room}"`
+        sessionStorage.setItem('ss.room', room)
+        // assiste quem já está compartilhando
+        for (const ps of (msg.peers as Array<{ id: string; sharing: boolean }>) ?? []) {
+          if (ps.sharing) await dialSharer(ps.id)
+        }
+        break
+      }
+      case 'peer-joined':
+        ensurePeer(msg.id as string)
+        break
+      case 'peer-left':
+        removePeer(msg.id as string)
+        break
+      case 'peer-sharing':
+        if (msg.value) {
+          if (msg.id !== me) await dialSharer(msg.id as string)
+        } else {
+          const p = peers.get(msg.id as string)
+          if (p?.in) {
+            p.in.pc.close()
+            p.in = null
+          }
+          clearStream(msg.id as string)
+        }
+        break
+      case 'relay': {
+        const from = msg.from as string
+        const data = msg.data as {
+          kind: string
+          leg?: 'in' | 'out'
+          sdp?: RTCSessionDescriptionInit
+          c?: RTCIceCandidateInit
+        }
+        if (data.kind === 'offer' && data.sdp) {
+          if (displayStream) await answerViewer(from, data.sdp)
+          // se não estou compartilhando, ignoro: viewer fechará a tile sozinho
+        } else if (data.kind === 'answer' && data.sdp) {
+          const p = peers.get(from)
+          if (p?.in && p.in.pc.signalingState !== 'closed') {
+            await p.in.setRemote(data.sdp)
+          }
+        } else if (data.kind === 'candidate' && data.c) {
+          // leg do REMETENTE é a oposta da minha: out dele = in meu
+          const leg = data.leg === 'out' ? 'in' : 'out'
+          const p = peers.get(from)
+          const conn = leg === 'in' ? p?.in : p?.out
+          conn?.addCandidate(data.c)
+        }
+        break
+      }
+      case 'error':
+        if (me === '') {
+          // ainda não entrou (ex.: senha errada) — volta pro card de entrada
+          setJoinStatus(String(msg.msg ?? 'erro'), true)
+          ws?.close()
+        } else {
+          setShareError(String(msg.msg ?? 'erro'))
+        }
+        break
+    }
+  }
+
+  function teardown() {
+    for (const id of [...peers.keys()]) removePeer(id)
+    displayStream?.getTracks().forEach((t) => t.stop())
+    displayStream = null
+    el.shareBtn.textContent = 'Compartilhar tela'
+    el.shareBtn.classList.remove('secondary')
+  }
+
+  // ------------------------------------------------------------------------
+  // UI
+  // ------------------------------------------------------------------------
+
+  el.joinForm.addEventListener('submit', (ev) => {
+    ev.preventDefault()
+    setJoinStatus('')
+    sessionStorage.setItem('ss.room', el.roomInput.value)
+    connect(el.roomInput.value.trim(), el.passInput.value)
+  })
+
+  el.shareBtn.addEventListener('click', () => {
+    if (displayStream) void stopShare()
+    else void startShare()
+  })
+
+  el.leaveBtn.addEventListener('click', () => ws?.close())
+
+  // prefill da última sessão
+  el.roomInput.value = sessionStorage.getItem('ss.room') ?? ''
+</script>

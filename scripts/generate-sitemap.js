@@ -13,6 +13,9 @@ const baseURL = (process.env.SITE_URL || 'https://victorhugo.info').replace(
   ''
 )
 
+// Rotas privadas que não devem aparecer no sitemap (nem nos buscadores).
+const hiddenRoutes = new Set(['/reuniao/'])
+
 function collectRoutes(dir, routes = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
@@ -21,6 +24,7 @@ function collectRoutes(dir, routes = []) {
     } else if (entry.name === 'index.html') {
       const rel = path.relative(distDir, dir).split(path.sep).join('/')
       const route = rel === '' ? '/' : `/${rel}/`
+      if (hiddenRoutes.has(route)) continue
       routes.push({ route, mtime: fs.statSync(full).mtime })
     }
   }

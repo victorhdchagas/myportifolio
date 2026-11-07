@@ -50,3 +50,15 @@ src/tests/     → Mirror component structure
 - Returns JSON mapping usernames to public keys
 - Enables `victor@victorhugo.info` Nostr identity verification
 - Static JSON file for optimal performance
+
+## Screen Share (privado)
+- Página escondida em `/reuniao` — noindex, fora do sitemap, sem link no site
+- Sinalização WebRTC no binário Go de `signaling/` (salas + relay), rodando
+  no MESMO container: nginx serve o estático e faz proxy de `/reuniao/ws`
+  para `127.0.0.1:8080` (ver `docker-entrypoint.sh`)
+- Senha: env `SCREENSHARE_PASSWORD` no container — sem ela, todo join é
+  negado (fail closed). Comparação em tempo constante
+- Mídia é P2P (nada passa pelo servidor); STUN público, sem TURN — se algum
+  amigo não conectar (NAT simétrico), o próximo passo é um coturn
+- Modelo glare-free: quem assiste dispara a conexão para quem compartilha
+- Testes do servidor: `cd signaling && go test`
