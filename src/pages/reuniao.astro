@@ -478,7 +478,8 @@
       teardown()
       el.roomView.hidden = true
       el.joinCard.hidden = false
-      setJoinStatus('Desconectado.', true)
+      // não sobrescreve um erro específico já mostrado (ex.: chave inválida)
+      if (el.joinStatus.hidden) setJoinStatus('Desconectado.', true)
     })
   }
 

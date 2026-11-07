@@ -4,10 +4,10 @@
 // uma coisa: salas com relay de mensagens (offer/answer/candidate). A mídia
 // em si é P2P — nada de vídeo passa por aqui.
 //
-// Endpoint escondido atrás do nginx em /reuniao/ws, protegido por senha:
-// a primeira mensagem do cliente precisa ser {"type":"join","room":...,"pass":...}
-// e a senha é comparada com a env SCREENSHARE_PASSWORD (fail closed: sem env,
-// ninguém entra).
+// Endpoint escondido atrás do nginx em /reuniao/ws. A primeira mensagem do
+// cliente precisa ser {"type":"join","room":...,"pass":...}, onde "pass" é
+// uma chave de acesso criada no painel /reuniao/admin e validada contra o
+// store em /data/keys.json (bcrypt). Sem chaves cadastradas, ninguém entra.
 package main
 
 import (
@@ -230,8 +230,12 @@ func handleWS(hub *Hub, store *Store, w http.ResponseWriter, r *http.Request) {
 	done := make(chan struct{})
 	var closeDone sync.Once
 	stopPump := func() { closeDone.Do(func() { close(done) }) }
+	// qualquer saída do handler desliga o pump (roda antes do conn.Close,
+	// registrado acima — defers são LIFO)
+	defer stopPump()
 
-	// write pump: serializa mensagens e pings num só writer.
+	// write pump: ÚNICO escritor do conn (exigência do gorilla/websocket,
+	// que entra em panic se duas goroutines escreverem ao mesmo tempo).
 	go func() {
 		ticker := time.NewTicker(20 * time.Second)
 		defer ticker.Stop()
@@ -239,29 +243,41 @@ func handleWS(hub *Hub, store *Store, w http.ResponseWriter, r *http.Request) {
 			select {
 			case m := <-sender.send:
 				if err := conn.WriteJSON(m); err != nil {
-					stopPump()
 					return
 				}
 			case <-ticker.C:
 				if err := conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(5*time.Second)); err != nil {
-					stopPump()
 					return
 				}
+			case <-done:
+				// close frame a partir daqui é seguro: ninguém mais escreve
+				conn.WriteControl(
+					websocket.CloseMessage,
+					websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""),
+					time.Now().Add(time.Second),
+				)
+				return
 			}
 		}
 	}()
 
+	// fail devolve o erro e encerra SEM tocar no conn (só o pump escreve):
+	// 100ms pro pump enviar a mensagem, depois done o desliga — o close
+	// frame e o conn.Close ficam por conta do pump e do defer.
 	fail := func(msg string) {
 		select {
 		case sender.send <- serverMsg{Type: "error", Msg: msg}:
 		default:
 		}
-		time.Sleep(100 * time.Millisecond) // dá tempo do write pump enviar
-		closeIfOpen(conn)
+		time.Sleep(100 * time.Millisecond)
 		stopPump()
 	}
 
 	// Primeira mensagem obrigatoriamente é join com a chave de acesso.
+	// Limite APERTADO antes do primeiro read: o endpoint é público e a
+	// mensagem de join é minúscula (sem limite, o gorilla bufferiza frames
+	// arbitrários pré-autenticação).
+	conn.SetReadLimit(64 << 10)
 	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
 	var first clientMsg
 	if err := conn.ReadJSON(&first); err != nil || first.Type != "join" {
@@ -285,7 +301,8 @@ func handleWS(hub *Hub, store *Store, w http.ResponseWriter, r *http.Request) {
 	peers := hub.Join(room, id, sender)
 	sender.SendJSON(serverMsg{Type: "joined", ID: id, Peers: &peers})
 
-	conn.SetReadLimit(1 << 20) // 1 MiB: SDP cabe com folga
+	// Autenticado: relay pode carregar SDP + candidatos — sobe o limite
+	conn.SetReadLimit(1 << 20)
 	conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 	conn.SetPongHandler(func(string) error {
 		conn.SetReadDeadline(time.Now().Add(60 * time.Second))
@@ -315,14 +332,6 @@ func handleWS(hub *Hub, store *Store, w http.ResponseWriter, r *http.Request) {
 			// ignora o que não conhece — cliente novo não derruba os antigos
 		}
 	}
-}
-
-func closeIfOpen(conn *websocket.Conn) {
-	conn.WriteControl(
-		websocket.CloseMessage,
-		websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""),
-		time.Now().Add(time.Second),
-	)
 }
 
 // ---------------------------------------------------------------------------
