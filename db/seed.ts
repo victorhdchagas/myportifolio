@@ -17,7 +17,7 @@ export default async function seed() {
     // About section
     aboutTitle: 'Como eu trabalho',
     aboutBio:
-      'Prefiro software simples que entra no ar e resolve o problema de verdade, sem camadas desnecessárias nem dependência de serviço caro. Trabalho de ponta a ponta — da ideia e interface ao backend, banco de dados e infraestrutura rodando no ar.',
+      'Gosto de resolver problema real com o mínimo de complexidade possível. Antes de empilhar framework e serviço pago, eu olho para o que realmente precisa funcionar — rápido no celular, fácil de usar e barato de manter rodando.\n\nCuido do projeto inteiro, do desenho da tela ao servidor no ar: catálogos e páginas para comércios locais, sistemas internos para cortar trabalho manual e produtos web feitos para durar.',
     aboutSkills: [
       'Go',
       'TypeScript',

@@ -21,6 +21,17 @@ import Contact from '../components/organisms/Contact.astro'
 
     <meta name="theme-color" content="#ea580c" />
     <meta name="color-scheme" content="light dark" />
+    <script is:inline>
+      ;(function () {
+        var t = localStorage.getItem('theme')
+        if (!t) {
+          t = window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light'
+        }
+        document.documentElement.setAttribute('data-theme', t)
+      })()
+    </script>
     <link rel="canonical" href="https://victorhugo.info/" />
 
     <!-- Open Graph / Twitter -->
@@ -137,9 +148,6 @@ import Contact from '../components/organisms/Contact.astro'
     background: var(--bg-primary);
     color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
-    transition:
-      background-color 0.2s ease,
-      color 0.2s ease;
   }
 
   h1,

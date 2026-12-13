@@ -12,9 +12,13 @@ const personalInfo = await db.select().from(PersonalInfo).limit(1)
 const data = personalInfo[0]
 
 const title = data?.aboutTitle || 'Como eu trabalho'
-const bio =
+const rawBio =
   data?.aboutBio ||
-  'Prefiro software simples que entra no ar e resolve o problema de verdade, sem camadas desnecessárias nem dependência de serviço caro. Trabalho de ponta a ponta — da ideia e interface ao backend, banco de dados e infraestrutura rodando no ar.'
+  'Gosto de resolver problema real com o mínimo de complexidade possível. Antes de empilhar framework e serviço pago, eu olho para o que realmente precisa funcionar — rápido no celular, fácil de usar e barato de manter rodando.\n\nCuido do projeto inteiro, do desenho da tela ao servidor no ar: catálogos e páginas para comércios locais, sistemas internos para cortar trabalho manual e produtos web feitos para durar.'
+const bioParagraphs = rawBio
+  .split(/\n\n+/)
+  .map((p) => p.trim())
+  .filter(Boolean)
 const skills = Array.isArray(data?.aboutSkills)
   ? (data.aboutSkills as string[])
   : ['Go', 'TypeScript', 'Astro', 'React', 'PostgreSQL', 'SQLite', 'Docker', 'Linux']
@@ -26,7 +30,9 @@ const skills = Array.isArray(data?.aboutSkills)
       <div class="about-left">
         <span class="section-eyebrow">Sobre</span>
         <h2 class="section-title">{title}</h2>
-        <p class="about-bio">{bio}</p>
+        <div class="about-bio-group">
+          {bioParagraphs.map((paragraph) => <p class="about-bio">{paragraph}</p>)}
+        </div>
       </div>
 
       <div class="about-right">
@@ -82,8 +88,14 @@ const skills = Array.isArray(data?.aboutSkills)
     line-height: 1.15;
   }
 
+  .about-bio-group {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
   .about-bio {
-    font-size: 1.05rem;
+    font-size: 1.04rem;
     line-height: 1.7;
     color: var(--text-secondary);
     margin: 0;
