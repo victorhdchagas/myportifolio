@@ -114,6 +114,45 @@
         <div id="metrics-list" class="links-list"></div>
       </section>
 
+      <section class="card" id="plaque-section">
+        <h2>Plaquinha de balcão (A6 · 10×15 cm · 300 DPI)</h2>
+        <p class="muted">
+          Gere a placa pronta para imprimir e plastificar ao lado da maquininha do cliente — use qualquer URL do catálogo do TapIn ou clique em <strong>Placa</strong> num link acima.
+        </p>
+        <div class="plaque-layout">
+          <form id="plaque-form" class="stack-form">
+            <label>
+              Nome da loja na placa
+              <input id="pl-name" type="text" maxlength="44" value="Sua Loja no Bairro" required />
+            </label>
+            <label>
+              Chamada curta
+              <input id="pl-sub" type="text" maxlength="78" value="Aponte a câmera · Veja produtos e receba avisos" required />
+            </label>
+            <label>
+              URL do QR Code (catálogo da loja no TapIn)
+              <input id="pl-url" type="url" placeholder="https://comtapin.publiquei.online/s/sua-loja" required />
+            </label>
+            <label>
+              Estilo da placa
+              <select id="pl-theme">
+                <option value="dark">Escura (identidade TapIn · ideal p/ gráfica)</option>
+                <option value="light">Clara (econômica p/ impressora jato de tinta)</option>
+              </select>
+            </label>
+            <div class="act-cell">
+              <button type="submit">Atualizar placa</button>
+              <button id="pl-dl-png" type="button" class="btn-sec">Baixar PNG 300 DPI</button>
+              <button id="pl-print" type="button" class="btn-sec">Imprimir / PDF</button>
+            </div>
+          </form>
+
+          <div class="plaque-preview-wrap">
+            <canvas id="plaque-canvas" width="1240" height="1748"></canvas>
+          </div>
+        </div>
+      </section>
+
       <section class="card">
         <h2>Destino da demo e WhatsApp</h2>
         <p class="muted">Quando comprar o domínio definitivo do TapIn, troque a URL abaixo — todos os cartões impressos continuam valendo.</p>
@@ -536,6 +575,17 @@
             qrBtn.textContent = 'QR'
             qrBtn.addEventListener('click', () => void openQRModal(l.slug, l.label, url))
 
+            const plaqueBtn = document.createElement('button')
+            plaqueBtn.type = 'button'
+            plaqueBtn.className = 'btn-sec small'
+            plaqueBtn.textContent = 'Placa'
+            plaqueBtn.addEventListener('click', () => {
+              ;($('pl-name') as HTMLInputElement).value = l.label || l.slug
+              ;($('pl-url') as HTMLInputElement).value = l.targetUrl || url
+              void renderPlaque()
+              $('plaque-section').scrollIntoView({ behavior: 'smooth' })
+            })
+
             const cp = document.createElement('button')
             cp.type = 'button'
             cp.className = 'btn-sec small'
@@ -546,7 +596,7 @@
               setTimeout(() => (cp.textContent = 'Copiar'), 1500)
             })
 
-            actions.append(qrBtn, cp)
+            actions.append(qrBtn, plaqueBtn, cp)
             if (l.slug !== 'cartao') {
               const del = document.createElement('button')
               del.type = 'button'
@@ -715,6 +765,7 @@
           else {
             show('panel')
             await Promise.all([loadOverview(), loadMetrics()])
+            void renderPlaque()
           }
         } catch {
           show('login')
@@ -734,6 +785,7 @@
           await req(AUTH_API, 'POST', '/setup', { password: p1 })
           show('panel')
           await Promise.all([loadOverview(), loadMetrics()])
+          void renderPlaque()
         } catch (e) {
           setMsg('setup-error', (e as Error).message)
         }
@@ -748,6 +800,7 @@
           ;($('login-pass') as HTMLInputElement).value = ''
           show('panel')
           await Promise.all([loadOverview(), loadMetrics()])
+          void renderPlaque()
         } catch (e) {
           setMsg('login-error', (e as Error).message)
         }
@@ -812,6 +865,208 @@
         } catch (e) {
           setMsg('panel-error', (e as Error).message)
         }
+      })
+
+      function loadImage(src: string): Promise<HTMLImageElement> {
+        return new Promise((resolve, reject) => {
+          const img = new Image()
+          img.onload = () => resolve(img)
+          img.onerror = reject
+          img.src = src
+        })
+      }
+
+      function wrapCanvasText(
+        ctx: CanvasRenderingContext2D,
+        text: string,
+        maxWidth: number
+      ): string[] {
+        const words = text.trim().split(/\s+/)
+        const lines: string[] = []
+        let line = ''
+        for (const w of words) {
+          const test = line ? `${line} ${w}` : w
+          if (ctx.measureText(test).width > maxWidth && line) {
+            lines.push(line)
+            line = w
+          } else {
+            line = test
+          }
+        }
+        if (line) lines.push(line)
+        return lines
+      }
+
+      function drawRoundRect(
+        ctx: CanvasRenderingContext2D,
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        r: number
+      ) {
+        ctx.beginPath()
+        ctx.moveTo(x + r, y)
+        ctx.arcTo(x + w, y, x + w, y + h, r)
+        ctx.arcTo(x + w, y + h, x, y + h, r)
+        ctx.arcTo(x, y + h, x, y, r)
+        ctx.arcTo(x, y, x + w, y, r)
+        ctx.closePath()
+      }
+
+      async function renderPlaque() {
+        const canvas = $('plaque-canvas') as HTMLCanvasElement
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return
+
+        const name = (($('pl-name') as HTMLInputElement).value || 'Sua Loja').trim()
+        const sub = (
+          ($('pl-sub') as HTMLInputElement).value ||
+          'Aponte a câmera · Veja produtos e receba avisos'
+        ).trim()
+        const urlIn = $('pl-url') as HTMLInputElement
+        if (!urlIn.value.trim()) {
+          urlIn.value = `${window.location.origin}/tapin`
+        }
+        const targetUrl = urlIn.value.trim()
+        const theme = ($('pl-theme') as HTMLSelectElement).value || 'dark'
+        const isDark = theme === 'dark'
+
+        const W = canvas.width // 1240 (A6 @ 300 DPI)
+        const H = canvas.height // 1748
+
+        // Fundo + moldura
+        ctx.fillStyle = isDark ? '#141417' : '#faf7f2'
+        ctx.fillRect(0, 0, W, H)
+
+        // Faixa superior e inferior em terracota
+        ctx.fillStyle = '#d4855c'
+        ctx.fillRect(0, 0, W, 22)
+        ctx.fillRect(0, H - 22, W, 22)
+
+        // Borda interna sutil
+        ctx.strokeStyle = isDark ? '#2a2a33' : '#e5ddd2'
+        ctx.lineWidth = 4
+        drawRoundRect(ctx, 56, 62, W - 112, H - 124, 44)
+        ctx.stroke()
+
+        // Logo TapIn + Eyebrow
+        try {
+          const icon = await loadImage('/tapin-icon.svg')
+          ctx.drawImage(icon, W / 2 - 190, 118, 76, 76)
+        } catch {}
+
+        ctx.fillStyle = isDark ? '#ffffff' : '#1c1917'
+        ctx.font = '800 54px "Plus Jakarta Sans", system-ui, sans-serif'
+        ctx.textAlign = 'left'
+        ctx.fillText('TapIn', W / 2 - 94, 165)
+
+        ctx.fillStyle = '#d4855c'
+        ctx.font = '700 22px system-ui, sans-serif'
+        ctx.fillText('O SINAL QUE VOCÊ PEDIU', W / 2 - 94, 196)
+
+        // Nome da loja
+        ctx.textAlign = 'center'
+        ctx.fillStyle = isDark ? '#ffffff' : '#1c1917'
+        ctx.font = '800 66px "Plus Jakarta Sans", system-ui, sans-serif'
+        const nameLines = wrapCanvasText(ctx, name, W - 200).slice(0, 2)
+        let y = 320
+        for (const line of nameLines) {
+          ctx.fillText(line, W / 2, y)
+          y += 78
+        }
+
+        // Subtítulo
+        ctx.fillStyle = isDark ? '#b4b4be' : '#57534e'
+        ctx.font = '500 34px Inter, system-ui, sans-serif'
+        const subLines = wrapCanvasText(ctx, sub, W - 220).slice(0, 2)
+        y += 8
+        for (const line of subLines) {
+          ctx.fillText(line, W / 2, y)
+          y += 46
+        }
+
+        // Cartão branco com QR gigante (alto contraste pra câmera ler de longe)
+        const qrBox = 720
+        const qrX = (W - qrBox) / 2
+        const qrY = 530
+        ctx.fillStyle = '#ffffff'
+        drawRoundRect(ctx, qrX, qrY, qrBox, qrBox, 36)
+        ctx.fill()
+        if (!isDark) {
+          ctx.strokeStyle = '#d4855c'
+          ctx.lineWidth = 6
+          ctx.stroke()
+        }
+
+        try {
+          const qrResp = await fetch(
+            `${CRM_API}/qr-custom.svg?url=${encodeURIComponent(targetUrl)}`
+          )
+          if (qrResp.ok) {
+            const svgText = await qrResp.text()
+            const qrImg = await loadImage(
+              `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`
+            )
+            ctx.drawImage(qrImg, qrX + 28, qrY + 28, qrBox - 56, qrBox - 56)
+          }
+        } catch {}
+
+        // Instrução em 3 passos curtos abaixo do QR
+        const pillY = qrY + qrBox + 74
+        ctx.fillStyle = isDark ? '#241b17' : '#ffedd5'
+        drawRoundRect(ctx, 130, pillY, W - 260, 88, 44)
+        ctx.fill()
+        ctx.strokeStyle = '#d4855c'
+        ctx.lineWidth = 3
+        ctx.stroke()
+
+        ctx.fillStyle = isDark ? '#f4c2a3' : '#9a3412'
+        ctx.font = '700 32px Inter, system-ui, sans-serif'
+        ctx.fillText('1. Aponte a câmera  ·  2. Veja os itens  ·  3. Receba avisos', W / 2, pillY + 56)
+
+        // Rodapé com URL limpa
+        ctx.fillStyle = isDark ? '#8b8b96' : '#78716c'
+        ctx.font = '600 28px ui-monospace, monospace'
+        const cleanUrl = targetUrl.replace(/^https?:\/\//, '')
+        ctx.fillText(cleanUrl.slice(0, 48), W / 2, H - 148)
+
+        ctx.fillStyle = '#d4855c'
+        ctx.font = '700 26px Inter, system-ui, sans-serif'
+        ctx.fillText('Sem instalar app · Sem cadastro obrigatório', W / 2, H - 96)
+      }
+
+      $('plaque-form').addEventListener('submit', (ev) => {
+        ev.preventDefault()
+        void renderPlaque()
+      })
+      $('pl-theme').addEventListener('change', () => void renderPlaque())
+
+      $('pl-dl-png').addEventListener('click', async () => {
+        await renderPlaque()
+        const canvas = $('plaque-canvas') as HTMLCanvasElement
+        const rawName = (($('pl-name') as HTMLInputElement).value || 'tapin')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+        const a = document.createElement('a')
+        a.href = canvas.toDataURL('image/png')
+        a.download = `placa-a6-${rawName || 'tapin'}.png`
+        a.click()
+      })
+
+      $('pl-print').addEventListener('click', async () => {
+        await renderPlaque()
+        const canvas = $('plaque-canvas') as HTMLCanvasElement
+        const dataUrl = canvas.toDataURL('image/png')
+        const w = window.open('', '_blank')
+        if (!w) return
+        w.document.write(`<!doctype html><html><head><title>Placa A6 — TapIn</title>
+          <style>@page{size:105mm 148mm;margin:0}body{margin:0;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#fff}img{width:105mm;height:148mm;display:block}</style>
+          </head><body><img src="${dataUrl}" onload="window.print()" /></body></html>`)
+        w.document.close()
       })
 
       $('settings-form').addEventListener('submit', async (ev) => {
@@ -898,6 +1153,8 @@
     padding: 0.55rem 0.7rem;
     font: inherit;
     font-size: 0.88rem;
+    max-width: 100%;
+    min-width: 0;
   }
   button, .btn-sec {
     background: var(--accent);
@@ -987,5 +1244,36 @@
     color: #d4d4d8;
     overflow-x: auto;
     font-size: 0.76rem;
+  }
+  .plaque-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 290px;
+    gap: 1.25rem;
+    align-items: start;
+    margin-top: 0.9rem;
+  }
+  .plaque-layout > * {
+    min-width: 0;
+  }
+  .plaque-preview-wrap {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0.75rem;
+    display: flex;
+    justify-content: center;
+  }
+  #plaque-canvas {
+    width: 100%;
+    max-width: 260px;
+    height: auto;
+    border-radius: 8px;
+    display: block;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  }
+  @media (max-width: 760px) {
+    .plaque-layout {
+      grid-template-columns: 1fr;
+    }
   }
 </style>

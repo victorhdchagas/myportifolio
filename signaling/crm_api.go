@@ -223,6 +223,22 @@ func (c *CRMAPI) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(200)
 		_, _ = w.Write(buf.Bytes())
 
+	case path == "/qr-custom.svg" && r.Method == http.MethodGet:
+		target := strings.TrimSpace(r.URL.Query().Get("url"))
+		if target == "" || !validHTTPURL(target) {
+			writeJSON(w, 400, map[string]any{"error": "URL inválida (deve começar com http:// ou https://)"})
+			return
+		}
+		svg, err := RenderQRSVG(target)
+		if err != nil {
+			writeJSON(w, 400, map[string]any{"error": err.Error()})
+			return
+		}
+		w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte(svg))
+
 	case strings.HasPrefix(path, "/qr/") && strings.HasSuffix(path, ".svg") && r.Method == http.MethodGet:
 		slug := CleanSlug(strings.TrimSuffix(strings.TrimPrefix(path, "/qr/"), ".svg"))
 		if slug == "" {
