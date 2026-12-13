@@ -6,6 +6,35 @@ import Hero from '../components/organisms/Hero.astro'
 import Projects from '../components/organisms/Projects.astro'
 import About from '../components/organisms/About.astro'
 import Contact from '../components/organisms/Contact.astro'
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Person',
+      '@id': 'https://victorhugo.info/#person',
+      name: 'Victor Hugo Damascena das Chagas',
+      alternateName: 'Victor Hugo',
+      url: 'https://victorhugo.info/',
+      jobTitle: 'Desenvolvedor Fullstack',
+      description:
+        'Desenvolvedor fullstack especializado em produtos digitais, catálogos e sistemas sob medida com Go, TypeScript, Astro, PostgreSQL e Docker.',
+      sameAs: [
+        'https://github.com/victorhdchagas',
+        'https://linkedin.com/in/victorhdchagas',
+      ],
+      knowsAbout: ['Go', 'TypeScript', 'Astro', 'PostgreSQL', 'Docker', 'Linux'],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': 'https://victorhugo.info/#website',
+      url: 'https://victorhugo.info/',
+      name: 'Victor Hugo',
+      inLanguage: 'pt-BR',
+      publisher: { '@id': 'https://victorhugo.info/#person' },
+    },
+  ],
+}
 ---
 
 <html lang="pt-BR">
@@ -49,6 +78,7 @@ import Contact from '../components/organisms/Contact.astro'
       content="Produtos digitais, catálogos e sistemas sob medida — enxutos, rápidos e feitos para resolver problemas reais."
     />
     <meta name="twitter:image" content="https://victorhugo.info/og-image.png" />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   </head>
   <body>
     <Navbar />
@@ -62,7 +92,9 @@ import Contact from '../components/organisms/Contact.astro'
       <div class="footer-inner">
         <span>© {new Date().getFullYear()} Victor Hugo</span>
         <span aria-hidden="true">·</span>
-        <a href="/adrift-notes">Adrift Notes</a>
+        <a href="/adrift-notes/">Adrift Notes</a>
+        <span aria-hidden="true">·</span>
+        <a href="/feed.xml">RSS</a>
       </div>
     </footer>
 

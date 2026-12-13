@@ -16,6 +16,7 @@ const baseURL = (process.env.SITE_URL || 'https://victorhugo.info').replace(
 // Rotas privadas ou de histórico que não devem entrar no sitemap.
 // Apenas projetos principais (publiquei) entram na indexação do Google.
 const hiddenRoutes = new Set([
+  '/404/',
   '/reuniao/',
   '/reuniao/admin/',
   '/tapin/',

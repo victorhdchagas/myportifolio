@@ -1,0 +1,128 @@
+---
+import ThemeHead from '../components/atoms/ThemeHead.astro'
+import Navbar from '../components/organisms/Navbar.astro'
+import MobileNav from '../components/organisms/MobileNav.astro'
+---
+
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, follow" />
+    <ThemeHead />
+    <title>Página não encontrada — Victor Hugo</title>
+    <meta
+      name="description"
+      content="A página que você tentou acessar não existe ou mudou de lugar."
+    />
+  </head>
+  <body>
+    <Navbar />
+    <main class="not-found">
+      <div class="card">
+        <span class="code">ERRO 404</span>
+        <h1>Essa página se perdeu por aí.</h1>
+        <p>
+          O endereço pode ter sido digitado errado ou essa rota já mudou de lugar.
+          Os caminhos principais continuam por aqui:
+        </p>
+        <div class="actions">
+          <a href="/" class="btn-primary">Ir para o início</a>
+          <a href="/#projects" class="btn-secondary">Ver projetos</a>
+          <a href="/adrift-notes/" class="btn-secondary">Ler Adrift Notes</a>
+        </div>
+      </div>
+    </main>
+    <MobileNav />
+  </body>
+</html>
+
+<style>
+  .not-found {
+    min-height: calc(100vh - 64px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5.5rem 1.5rem 6rem;
+    background: var(--bg-primary);
+  }
+
+  .card {
+    max-width: 34rem;
+    width: 100%;
+    padding: 2.25rem;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    box-shadow: 0 10px 30px var(--shadow-color);
+  }
+
+  .code {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    margin-bottom: 1rem;
+  }
+
+  h1 {
+    font-size: clamp(1.75rem, 4vw, 2.25rem);
+    line-height: 1.15;
+    margin: 0 0 0.85rem;
+    color: var(--text-primary);
+  }
+
+  p {
+    margin: 0 0 1.75rem;
+    color: var(--text-secondary);
+    line-height: 1.65;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.7rem 1.15rem;
+    border-radius: 10px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .btn-primary {
+    background: var(--text-accent);
+    color: #ffffff;
+  }
+
+  .btn-primary:hover {
+    filter: brightness(1.06);
+  }
+
+  .btn-secondary {
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--text-accent);
+    color: var(--text-accent);
+  }
+</style>
