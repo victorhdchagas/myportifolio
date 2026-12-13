@@ -345,6 +345,10 @@ func buildMux(store *Store, hub *Hub) *http.ServeMux {
 }
 
 func buildFullMux(store *Store, hub *Hub, crm *CRMStore, whatsappEnv string) *http.ServeMux {
+	return buildFullMuxWithMetrics(store, hub, crm, nil, whatsappEnv)
+}
+
+func buildFullMuxWithMetrics(store *Store, hub *Hub, crm *CRMStore, metrics *MetricsStore, whatsappEnv string) *http.ServeMux {
 	api := &AdminAPI{
 		store:    store,
 		hub:      hub,
@@ -358,10 +362,18 @@ func buildFullMux(store *Store, hub *Hub, crm *CRMStore, whatsappEnv string) *ht
 	})
 	mux.HandleFunc("/reuniao/admin/api/", api.handle)
 
+	var metricsAPI *MetricsAPI
+	if metrics != nil {
+		metricsAPI = &MetricsAPI{store: metrics, admin: api}
+		mux.HandleFunc("/api/public/", metricsAPI.handlePublic)
+		mux.HandleFunc("/api/metrics/", metricsAPI.handlePush)
+	}
+
 	if crm != nil {
 		crmAPI := &CRMAPI{
 			crm:         crm,
 			admin:       api,
+			metrics:     metricsAPI,
 			whatsappEnv: whatsappEnv,
 			zapRL:       NewRateLimiter(),
 		}
@@ -388,6 +400,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("abrir crm store: %v", err)
 	}
+	metrics, err := OpenMetricsStore(filepath.Join(*dataDir, "metrics.json"))
+	if err != nil {
+		log.Fatalf("abrir metrics store: %v", err)
+	}
 	if !store.AdminConfigured() {
 		log.Printf("aviso: admin não configurado — acesse /reuniao/admin ou /tapin/admin no primeiro uso para definir a senha")
 	}
@@ -395,8 +411,8 @@ func main() {
 	hub := &Hub{rooms: make(map[string]map[string]*peer)}
 	whatsappEnv := os.Getenv("PORTFOLIO_WHATSAPP")
 
-	log.Printf("signaling+crm escutando em %s (dados em %s)", *addr, *dataDir)
-	if err := http.ListenAndServe(*addr, buildFullMux(store, hub, crm, whatsappEnv)); err != nil {
+	log.Printf("signaling+crm+metrics escutando em %s (dados em %s)", *addr, *dataDir)
+	if err := http.ListenAndServe(*addr, buildFullMuxWithMetrics(store, hub, crm, metrics, whatsappEnv)); err != nil {
 		log.Fatalf("servidor caiu: %v", err)
 	}
 }

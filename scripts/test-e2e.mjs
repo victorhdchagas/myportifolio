@@ -422,7 +422,7 @@ describe('E2E no Chromium com servidor Go real', () => {
   test('Funil completo do TapIn (/tapin?l=padaria-sol -> /tapin/admin -> QR, status, CSV)', async () => {
     const { page, errors } = await newCleanPage({ width: 375, height: 812 })
 
-    // 1. Visita /tapin?l=padaria-sol (dispara POST /api/crm/visit)
+    // 1. Visita /tapin?l=padaria-sol (dispara POST /api/crm/visit + GET /api/public/projects/tapin/stats)
     const visitDone = page.waitForResponse(
       (r) => r.url().includes('/api/crm/visit') && r.status() === 200
     )
@@ -431,7 +431,24 @@ describe('E2E no Chromium com servidor Go real', () => {
     })
     await visitDone
 
-    // Clica em WhatsApp no /tapin
+    // Valida zero overflow no /tapin mobile + simulador de 10s
+    const tapinMobileOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+    )
+    assert.equal(tapinMobileOverflow, 0, 'overflow horizontal no /tapin mobile')
+
+    await page.click('.sim-tab[data-niche="farmacia"]')
+    await page.type('#sim-store-input', 'Hello Pets')
+    const simState = await page.evaluate(() => ({
+      sender: document.getElementById('sim-sender')?.textContent,
+      body: document.getElementById('sim-body')?.textContent,
+    }))
+    assert.equal(simState.sender, 'Hello Pets')
+    assert.match(simState.body || '', /remédio/i)
+
+    // Clica em WhatsApp no /tapin (envia storeName voluntário)
     await page.evaluate(() => {
       window.__tapinZap = ''
       window.open = (u) => {
@@ -445,6 +462,7 @@ describe('E2E no Chromium com servidor Go real', () => {
     })
     const tapinZap = await page.evaluate(() => window.__tapinZap)
     assert.ok(tapinZap.startsWith(`https://wa.me/${TEST_WA_PHONE}`))
+    assert.match(new URL(tapinZap).searchParams.get('text') || '', /Hello Pets/)
 
     // 2. Abre /tapin/admin no celular (375px), faz setup inicial e opera o painel
     await page.goto(`${baseUrl}/tapin/admin/`, { waitUntil: 'networkidle0' })
@@ -501,6 +519,13 @@ describe('E2E no Chromium com servidor Go real', () => {
       () => Number(document.getElementById('k-views')?.textContent || '0') >= 1
     )
 
+    // Incrementa métrica pública do TapIn (+1) e confirma atualização ao vivo em /tapin
+    await page.waitForSelector('.link-card[data-metric-slug="tapin"]')
+    await page.click('.link-card[data-metric-slug="tapin"] button:nth-of-type(2)')
+    await page.waitForFunction(() =>
+      (document.getElementById('panel-ok')?.textContent || '').includes('1 comércios')
+    )
+
     // Zero overflow horizontal no admin em 375px
     const adminOverflow = await page.evaluate(
       () =>
@@ -508,6 +533,12 @@ describe('E2E no Chromium com servidor Go real', () => {
         document.documentElement.clientWidth
     )
     assert.equal(adminOverflow, 0, 'overflow horizontal no /tapin/admin mobile')
+
+    // Reabre /tapin e confirma badge ao vivo "1 de 10 comércios"
+    await page.goto(`${baseUrl}/tapin`, { waitUntil: 'networkidle0' })
+    await page.waitForFunction(() =>
+      (document.getElementById('founder-text')?.textContent || '').includes('1 de 10')
+    )
 
     assert.deepEqual(errors, [])
     await page.close()

@@ -664,6 +664,27 @@ func (s *CRMStore) DeleteLink(slug string) error {
 	return errors.New("link não encontrado")
 }
 
+// SetVisitorLabelIfEmpty registra o nome voluntário informado pelo lojista no
+// formulário opcional sem sobrescrever rótulos já editados pelo admin.
+func (s *CRMStore) SetVisitorLabelIfEmpty(id, label string) {
+	label = strings.TrimSpace(label)
+	if label == "" {
+		return
+	}
+	if len(label) > 80 {
+		label = label[:80]
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.data.Visitors {
+		if s.data.Visitors[i].ID == id && s.data.Visitors[i].Label == "" {
+			s.data.Visitors[i].Label = label
+			_ = s.persistLocked()
+			return
+		}
+	}
+}
+
 // UpdateVisitor permite ao admin rotular a loja/visitante, anotar observações e atualizar o status.
 func (s *CRMStore) UpdateVisitor(id, label, notes, status string) (Visitor, error) {
 	switch status {

@@ -16,6 +16,7 @@ const visitorCookie = "vh_vid"
 type CRMAPI struct {
 	crm         *CRMStore
 	admin       *AdminAPI
+	metrics     *MetricsAPI
 	whatsappEnv string
 	zapRL       *RateLimiter
 }
@@ -95,6 +96,7 @@ func (c *CRMAPI) handlePublic(w http.ResponseWriter, r *http.Request) {
 			Kind        string `json:"kind"`
 			DurationSec int    `json:"durationSec"`
 			Text        string `json:"text"`
+			StoreName   string `json:"storeName"`
 		}
 		if err := jsonDecodeBody(w, r, &body); err != nil {
 			writeJSON(w, 400, map[string]any{"error": "corpo inválido"})
@@ -120,6 +122,9 @@ func (c *CRMAPI) handlePublic(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			writeJSON(w, 400, map[string]any{"error": err.Error()})
 			return
+		}
+		if sn := strings.TrimSpace(body.StoreName); sn != "" && vid != "" {
+			c.crm.SetVisitorLabelIfEmpty(vid, sn)
 		}
 		setVisitorCookie(w, r, vid)
 		resp := map[string]any{"ok": true, "visitorId": vid}
@@ -186,6 +191,9 @@ func (c *CRMAPI) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/tapin/admin/api")
+	if c.metrics != nil && c.metrics.handleAdmin(w, r, path) {
+		return
+	}
 
 	switch {
 	case path == "/overview" && r.Method == http.MethodGet:

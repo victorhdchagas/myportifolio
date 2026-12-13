@@ -94,6 +94,27 @@
       </section>
 
       <section class="card">
+        <h2>Transparência &amp; Métricas públicas (multi-projetos)</h2>
+        <p class="muted">
+          Contadores públicos exibidos em <code>/tapin</code> e via <code>GET /api/public/projects/&lt;slug&gt;/stats</code>.
+          Atualize na mão ou gere um token Bearer para a API do projeto enviar <code>POST /api/metrics/&lt;slug&gt;</code>.
+        </p>
+        <form id="new-metric-form" class="row-form">
+          <input id="m-slug" placeholder="slug (ex.: tapin, publiquei)" required />
+          <input id="m-name" placeholder="nome (ex.: TapIn)" />
+          <input id="m-unit" placeholder="unidade (ex.: comércios)" />
+          <input id="m-goal" type="number" min="0" placeholder="meta fundadora (ex.: 10)" />
+          <button type="submit">Adicionar projeto</button>
+        </form>
+        <div id="metric-token-box" class="token-box" hidden>
+          <strong>Token gerado (copie agora — não será exibido novamente):</strong>
+          <code id="metric-token-val"></code>
+          <pre id="metric-token-curl"></pre>
+        </div>
+        <div id="metrics-list" class="links-list"></div>
+      </section>
+
+      <section class="card">
         <h2>Destino da demo e WhatsApp</h2>
         <p class="muted">Quando comprar o domínio definitivo do TapIn, troque a URL abaixo — todos os cartões impressos continuam valendo.</p>
         <form id="settings-form" class="stack-form">
@@ -305,6 +326,166 @@
       }
 
       const linkStatuses = ['ativo', 'visitada', 'negociando', 'fechou', 'arquivada']
+
+      interface AdminMetric {
+        slug: string
+        name: string
+        tagline?: string
+        public: boolean
+        subscribers: number
+        founderGoal: number
+        unitLabel: string
+        statusText?: string
+        hasToken: boolean
+      }
+
+      async function loadMetrics() {
+        try {
+          const data = (await req(CRM_API, 'GET', '/metrics')) as { projects: AdminMetric[] }
+          const ml = $('metrics-list')
+          ml.textContent = ''
+          for (const p of data.projects || []) {
+            const card = document.createElement('div')
+            card.className = 'link-card'
+            card.dataset.metricSlug = p.slug
+
+            const top = document.createElement('div')
+            top.className = 'link-top'
+
+            const info = document.createElement('div')
+            const strong = document.createElement('strong')
+            strong.textContent = `${p.name} (${p.slug})`
+            const sub = document.createElement('div')
+            sub.className = 'mono-sub'
+            sub.textContent =
+              `/api/public/projects/${p.slug}/stats · ` +
+              (p.public ? 'público' : 'oculto') +
+              (p.hasToken ? ' · token ativo' : ' · sem token')
+            info.append(strong, sub)
+
+            const acts = document.createElement('div')
+            acts.className = 'act-cell'
+
+            const minusBtn = document.createElement('button')
+            minusBtn.type = 'button'
+            minusBtn.className = 'btn-sec small'
+            minusBtn.textContent = '-1'
+            minusBtn.addEventListener('click', async () => {
+              await req(CRM_API, 'PUT', `/metrics/${encodeURIComponent(p.slug)}`, {
+                ...p,
+                subscribers: Math.max(0, p.subscribers - 1),
+              })
+              await loadMetrics()
+            })
+
+            const plusBtn = document.createElement('button')
+            plusBtn.type = 'button'
+            plusBtn.className = 'small'
+            plusBtn.textContent = '+1'
+            plusBtn.addEventListener('click', async () => {
+              await req(CRM_API, 'PUT', `/metrics/${encodeURIComponent(p.slug)}`, {
+                ...p,
+                subscribers: p.subscribers + 1,
+              })
+              setMsg('panel-ok', `${p.name}: ${p.subscribers + 1} ${p.unitLabel}.`)
+              await loadMetrics()
+            })
+
+            const tokBtn = document.createElement('button')
+            tokBtn.type = 'button'
+            tokBtn.className = 'btn-sec small'
+            tokBtn.textContent = p.hasToken ? 'Girar token' : 'Gerar token'
+            tokBtn.addEventListener('click', async () => {
+              const res = (await req(CRM_API, 'POST', `/metrics/${encodeURIComponent(p.slug)}/token`)) as {
+                token: string
+              }
+              const box = $('metric-token-box')
+              $('metric-token-val').textContent = res.token
+              $('metric-token-curl').textContent =
+                `curl -X POST ${window.location.origin}/api/metrics/${p.slug} \\\n` +
+                `  -H "Authorization: Bearer ${res.token}" \\\n` +
+                `  -H "Content-Type: application/json" \\\n` +
+                `  -d '{"deltaSubscribers": 1}'`
+              box.hidden = false
+              await loadMetrics()
+            })
+
+            acts.append(minusBtn, plusBtn, tokBtn)
+            if (p.slug !== 'tapin') {
+              const del = document.createElement('button')
+              del.type = 'button'
+              del.className = 'btn-danger small'
+              del.textContent = '✕'
+              del.addEventListener('click', async () => {
+                if (!confirm(`Remover projeto ${p.slug}?`)) return
+                await req(CRM_API, 'DELETE', `/metrics/${encodeURIComponent(p.slug)}`)
+                await loadMetrics()
+              })
+              acts.appendChild(del)
+            }
+            top.append(info, acts)
+
+            const editForm = document.createElement('form')
+            editForm.className = 'link-edit-form'
+
+            const inSubs = document.createElement('input')
+            inSubs.type = 'number'
+            inSubs.min = '0'
+            inSubs.style.maxWidth = '96px'
+            inSubs.title = 'Assinantes / comércios ativos'
+            inSubs.value = String(p.subscribers)
+
+            const inGoal = document.createElement('input')
+            inGoal.type = 'number'
+            inGoal.min = '0'
+            inGoal.style.maxWidth = '96px'
+            inGoal.title = 'Meta turma fundadora (0 = sem barra)'
+            inGoal.value = String(p.founderGoal)
+
+            const inUnit = document.createElement('input')
+            inUnit.placeholder = 'unidade (ex.: comércios)'
+            inUnit.value = p.unitLabel || ''
+
+            const inStatus = document.createElement('input')
+            inStatus.placeholder = 'frase de status (opcional)'
+            inStatus.value = p.statusText || ''
+
+            const save = document.createElement('button')
+            save.type = 'submit'
+            save.className = 'small'
+            save.textContent = 'Salvar'
+
+            editForm.addEventListener('submit', async (ev) => {
+              ev.preventDefault()
+              save.disabled = true
+              try {
+                await req(CRM_API, 'PUT', `/metrics/${encodeURIComponent(p.slug)}`, {
+                  ...p,
+                  subscribers: Math.max(0, Number(inSubs.value || '0')),
+                  founderGoal: Math.max(0, Number(inGoal.value || '0')),
+                  unitLabel: inUnit.value.trim() || 'assinantes',
+                  statusText: inStatus.value.trim(),
+                })
+                setMsg('panel-ok', `Métricas de ${p.name} salvas.`)
+                setTimeout(() => setMsg('panel-ok', ''), 2500)
+                await loadMetrics()
+              } catch (e) {
+                setMsg('panel-error', (e as Error).message)
+              } finally {
+                save.disabled = false
+              }
+            })
+
+            editForm.append(inSubs, inGoal, inUnit, inStatus, save)
+            card.append(top, editForm)
+            ml.appendChild(card)
+          }
+        } catch (e) {
+          if ((e as Error).message !== 'não autenticado') {
+            setMsg('panel-error', (e as Error).message)
+          }
+        }
+      }
 
       async function loadOverview() {
         setMsg('panel-error', '')
@@ -533,7 +714,7 @@
           else if (!s.authed) show('login')
           else {
             show('panel')
-            await loadOverview()
+            await Promise.all([loadOverview(), loadMetrics()])
           }
         } catch {
           show('login')
@@ -552,7 +733,7 @@
         try {
           await req(AUTH_API, 'POST', '/setup', { password: p1 })
           show('panel')
-          await loadOverview()
+          await Promise.all([loadOverview(), loadMetrics()])
         } catch (e) {
           setMsg('setup-error', (e as Error).message)
         }
@@ -566,7 +747,7 @@
           await req(AUTH_API, 'POST', '/login', { password: p })
           ;($('login-pass') as HTMLInputElement).value = ''
           show('panel')
-          await loadOverview()
+          await Promise.all([loadOverview(), loadMetrics()])
         } catch (e) {
           setMsg('login-error', (e as Error).message)
         }
@@ -576,7 +757,10 @@
         await req(AUTH_API, 'POST', '/logout').catch(() => {})
         show('login')
       })
-      $('refresh-btn').addEventListener('click', () => void loadOverview())
+      $('refresh-btn').addEventListener('click', () => {
+        void loadOverview()
+        void loadMetrics()
+      })
 
       $('new-link-form').addEventListener('submit', async (ev) => {
         ev.preventDefault()
@@ -598,6 +782,33 @@
           tgtEl.value = ''
           setMsg('panel-ok', 'Link criado!')
           await loadOverview()
+        } catch (e) {
+          setMsg('panel-error', (e as Error).message)
+        }
+      })
+
+      $('new-metric-form').addEventListener('submit', async (ev) => {
+        ev.preventDefault()
+        setMsg('panel-error', '')
+        const slugEl = $('m-slug') as HTMLInputElement
+        const nameEl = $('m-name') as HTMLInputElement
+        const unitEl = $('m-unit') as HTMLInputElement
+        const goalEl = $('m-goal') as HTMLInputElement
+        const slug = slugEl.value.trim().toLowerCase()
+        try {
+          await req(CRM_API, 'PUT', `/metrics/${encodeURIComponent(slug)}`, {
+            name: nameEl.value.trim() || slug,
+            public: true,
+            subscribers: 0,
+            founderGoal: Math.max(0, Number(goalEl.value || '0')),
+            unitLabel: unitEl.value.trim() || 'assinantes',
+          })
+          slugEl.value = ''
+          nameEl.value = ''
+          unitEl.value = ''
+          goalEl.value = ''
+          setMsg('panel-ok', `Projeto ${slug} adicionado!`)
+          await loadMetrics()
         } catch (e) {
           setMsg('panel-error', (e as Error).message)
         }
@@ -755,4 +966,26 @@
   }
   .qr-stage img { width: 100%; max-width: 280px; height: auto; display: block; }
   .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
+  .token-box[hidden] { display: none; }
+  .token-box {
+    margin-top: 0.85rem;
+    padding: 0.9rem;
+    border-radius: 10px;
+    background: #171f17;
+    border: 1px solid #2e4a2e;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    font-size: 0.82rem;
+  }
+  .token-box code { color: #86efac; word-break: break-all; font-size: 0.86rem; }
+  .token-box pre {
+    margin: 0;
+    padding: 0.65rem;
+    border-radius: 8px;
+    background: var(--bg);
+    color: #d4d4d8;
+    overflow-x: auto;
+    font-size: 0.76rem;
+  }
 </style>

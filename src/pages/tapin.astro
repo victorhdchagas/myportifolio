@@ -1,7 +1,8 @@
 ---
-// Esteira pública do QR Code do cartão (/tapin e /tapin/<slug>).
-// Registra visita, tempo na página e cliques (demo / WhatsApp) no CRM em Go.
-// Nenhum número de WhatsApp aparece no HTML: só é entregue após clique real.
+// Proposta comercial visual + esteira pública do cartão (/tapin e /tapin?l=<slug>).
+// - Tracking completo no CRM em Go (visita, cliques na demo/WhatsApp, tempo na página).
+// - Transparência ao vivo alimentada por GET /api/public/projects/tapin/stats.
+// - Nenhum número de WhatsApp aparece no HTML: só é entregue após clique real.
 ---
 
 <html lang="pt-BR">
@@ -14,86 +15,401 @@
     <title>TapIn — O sinal que você pediu</title>
     <meta
       name="description"
-      content="Catálogo digital com QR Code e avisos diretos no celular do seu cliente, sem taxa de aplicativo."
+      content="Catálogo próprio para a bio do Instagram e QR no balcão, com avisos diretos no celular do cliente — sem taxa de app."
     />
     <link rel="canonical" href="https://victorhugo.info/tapin/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="TapIn" />
     <meta property="og:url" content="https://victorhugo.info/tapin/" />
-    <meta property="og:title" content="TapIn — Seu comércio no celular do cliente, sem taxa de app" />
+    <meta
+      property="og:title"
+      content="TapIn — Catálogo na bio e avisos direto no celular do cliente"
+    />
     <meta
       property="og:description"
-      content="Catálogo digital com QR Code no balcão e avisos diretos quando sai novidade, sem cadastro e sem comissão."
+      content="Para lojas que hoje só usam Instagram: catálogo profissional, QR no balcão e avisos de reposição ou encomenda sem comissão."
     />
     <meta property="og:image" content="https://victorhugo.info/og-tapin.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:locale" content="pt_BR" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="TapIn — Seu comércio no celular do cliente, sem taxa de app" />
+    <meta
+      name="twitter:title"
+      content="TapIn — Catálogo na bio e avisos direto no celular do cliente"
+    />
     <meta
       name="twitter:description"
-      content="Catálogo digital com QR Code no balcão e avisos diretos quando sai novidade."
+      content="Catálogo profissional para a bio do Instagram, QR no balcão e avisos diretos sem comissão."
     />
     <meta name="twitter:image" content="https://victorhugo.info/og-tapin.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
   </head>
 
   <body>
-    <main class="wrap">
-      <div class="card">
-        <div class="top">
-          <div class="tapin-mark">
-            <img src="/tapin-icon.svg" alt="" width="28" height="28" />
-            <span class="pill">TAPIN · O SINAL QUE VOCÊ PEDIU</span>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand-lockup">
+          <img src="/tapin-icon.svg" alt="" width="30" height="30" />
+          <div>
+            <strong>TapIn</strong>
+            <span>O sinal que você pediu</span>
           </div>
-          <a href="/" class="brand">victorhugo.info</a>
         </div>
-
-        <h1>Seu comércio no celular do cliente, sem taxa de app.</h1>
-        <p class="lead">
-          O cliente aponta a câmera para o QR Code no balcão, vê seus produtos e
-          escolhe do que quer ser avisado — sem cadastro, sem comissão por venda.
-        </p>
-
-        <ul class="points">
-          <li>
-            <strong>QR Code no balcão ou embalagem</strong>
-            <span>Cliente abre em segundos, sem instalar nada obrigatório.</span>
-          </li>
-          <li>
-            <strong>Aviso direto quando sai novidade</strong>
-            <span>Pão quente, promoção do dia ou reposição direto na tela de quem pediu.</span>
-          </li>
-          <li>
-            <strong>Pronto em poucos dias</strong>
-            <span>Eu monto o catálogo, configuro tudo e entrego o QR pronto para uso.</span>
-          </li>
-        </ul>
-
-        <div class="actions">
-          <button id="demo-btn" type="button" class="btn-primary">
-            Abrir catálogo de demonstração →
-          </button>
-          <button id="zap-btn" type="button" class="btn-secondary">
-            💬 Falar com Victor no WhatsApp
-          </button>
-        </div>
-
-        <p id="status-msg" class="status" hidden></p>
-
-        <footer>
-          <span>Feito por <strong>Victor Hugo</strong></span>
-          <a href="/">Ver portfólio</a>
-        </footer>
+        <a href="/" class="site-link">victorhugo.info</a>
       </div>
+    </header>
+
+    <main>
+      <!-- 1. HERO + TRANSPARÊNCIA AO VIVO -->
+      <section class="hero">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <div class="founder-live" id="founder-banner" aria-live="polite">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span id="founder-text">Turma fundadora aberta · 10 vagas no bairro</span>
+            </div>
+
+            <h1>
+              Sua loja só usa Instagram?
+              <span>Vire um catálogo próprio com aviso no celular do cliente.</span>
+            </h1>
+
+            <p class="lead">
+              Um link bonito pra sua bio + QR Code no balcão. Seu cliente vê foto
+              e preço sem perguntar no direct — e recebe aviso na tela quando a
+              encomenda ou novidade chega.
+            </p>
+
+            <div class="hero-actions">
+              <button id="demo-btn" type="button" class="btn-primary js-demo">
+                Ver demonstração ao vivo →
+              </button>
+              <button id="zap-btn" type="button" class="btn-secondary js-zap">
+                💬 Quero testar na minha loja
+              </button>
+            </div>
+            <p id="status-msg" class="status" hidden></p>
+
+            <div class="trust-row">
+              <span><strong>R$ 0</strong> comissão por venda</span>
+              <span><strong>1 ano</strong> preço congelado</span>
+              <span><strong>48h</strong> catálogo pronto</span>
+            </div>
+          </div>
+
+          <!-- MOCKUP VIVO + SIMULADOR DE 10 SEGUNDOS -->
+          <div class="sim-panel">
+            <div class="phone-frame" aria-label="Prévia da notificação no celular do cliente">
+              <div class="phone-notch" aria-hidden="true"></div>
+              <div class="phone-clock">
+                <strong>09:42</strong>
+                <span>Tela bloqueada do seu cliente</span>
+              </div>
+
+              <div class="notif-card" id="notif-card">
+                <div class="notif-head">
+                  <img src="/tapin-icon.svg" alt="" width="20" height="20" />
+                  <strong id="sim-sender">Pet Shop do Bairro</strong>
+                  <span class="notif-time">agora</span>
+                </div>
+                <p id="sim-body">
+                  Senhor Cláudio, a ração Premium que você encomendou chegou.
+                </p>
+              </div>
+
+              <div class="notif-stack-hint" aria-hidden="true">
+                <span>TapIn · 100% entregue sem depender do algoritmo</span>
+              </div>
+            </div>
+
+            <div class="sim-controls">
+              <div class="sim-tabs" role="tablist" aria-label="Escolha um ramo de exemplo">
+                <button
+                  type="button"
+                  class="sim-tab active"
+                  data-niche="pet"
+                  data-default-name="Pet Shop do Bairro"
+                  data-msg="Senhor Cláudio, a ração Premium que você encomendou chegou."
+                >
+                  🐾 Pet Shop
+                </button>
+                <button
+                  type="button"
+                  class="sim-tab"
+                  data-niche="farmacia"
+                  data-default-name="Drogaria do Bairro"
+                  data-msg="Seu remédio X acabou de chegar."
+                >
+                  💊 Farmácia
+                </button>
+                <button
+                  type="button"
+                  class="sim-tab"
+                  data-niche="padaria"
+                  data-default-name="Padaria da Esquina"
+                  data-msg="A fornada acabou de sair."
+                >
+                  🥖 Padaria
+                </button>
+              </div>
+
+              <label class="sim-input-wrap">
+                <span>Teste com o nome da sua loja:</span>
+                <input
+                  id="sim-store-input"
+                  type="text"
+                  maxlength="48"
+                  placeholder="Ex.: Hello Pets, Drogaria Popular..."
+                  autocomplete="organization"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. COMO FUNCIONA EM 3 FOTOS (POUCO TEXTO, VISUAL FORTE) -->
+      <section class="steps-section">
+        <div class="container">
+          <div class="sec-head">
+            <span class="eyebrow">Simples assim</span>
+            <h2>Do balcão e da bio direto pro celular do cliente</h2>
+          </div>
+
+          <div class="steps-grid">
+            <article class="step-card">
+              <div class="step-media">
+                <img
+                  src="/tapin/passo-aviso.webp"
+                  alt="Cliente escaneando QR Code no balcão ao lado da maquininha"
+                  width="960"
+                  height="640"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="step-num">01</span>
+              </div>
+              <div class="step-body">
+                <h3>Link na bio + QR no balcão</h3>
+                <p>
+                  Cliente abre em segundos sem baixar app e sem cadastro chato.
+                </p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-media">
+                <img
+                  src="/tapin/passo-catalogo.webp"
+                  alt="Lojista conferindo vitrine de produtos da loja"
+                  width="960"
+                  height="640"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="step-num">02</span>
+              </div>
+              <div class="step-body">
+                <h3>Catálogo com foto e preço</h3>
+                <p>
+                  Chega de produto sumindo nos stories e de responder "quanto custa?" o dia todo.
+                </p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-media">
+                <img
+                  src="/tapin/passo-balcao.webp"
+                  alt="Cliente sorrindo ao receber aviso no celular"
+                  width="960"
+                  height="640"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="step-num">03</span>
+              </div>
+              <div class="step-body">
+                <h3>Aviso direto pra quem pediu</h3>
+                <p>
+                  Chegou a ração, o remédio ou a promoção? Você avisa em 1 toque.
+                </p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. COMPARAÇÃO + TURMA FUNDADORA -->
+      <section class="offer-section">
+        <div class="container offer-grid">
+          <div class="compare-card">
+            <span class="eyebrow">Por que funciona</span>
+            <h2>Sem taxa de app. Sem algoritmo escondendo sua loja.</h2>
+
+            <ul class="compare-list">
+              <li>
+                <span>Comissão por venda</span>
+                <strong>R$ 0 no TapIn</strong>
+              </li>
+              <li>
+                <span>Alcance dos avisos</span>
+                <strong>Direto na tela de quem pediu</strong>
+              </li>
+              <li>
+                <span>Montagem inicial</span>
+                <strong>Eu monto e entrego o QR pronto</strong>
+              </li>
+              <li>
+                <span>Evolução da plataforma</span>
+                <strong>Todas as atualizações incluídas</strong>
+              </li>
+            </ul>
+          </div>
+
+          <div class="founder-card">
+            <span class="founder-badge">Turma Fundadora</span>
+            <h2>Condição especial pra quem entra no começo</h2>
+
+            <div class="progress-block" id="founder-progress-wrap">
+              <div class="progress-head">
+                <strong id="founder-count-label">0 de 10 comércios</strong>
+                <span id="founder-sub-label">Transparência em tempo real</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="founder-bar" style="width: 4%"></div>
+              </div>
+            </div>
+
+            <ul class="perks">
+              <li>
+                <strong>Preço congelado por 1 ano</strong>
+                <span>Quem entra agora não sofre reajuste nos primeiros 12 meses.</span>
+              </li>
+              <li>
+                <strong>Suporte prioritário direto comigo</strong>
+                <span>Atendimento humano no WhatsApp, sem robô nem fila.</span>
+              </li>
+              <li>
+                <strong>Todas as atualizações sem pagar a mais</strong>
+                <span>Todo recurso novo entra automaticamente para todos os assinantes.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. O QUE PRETENDO IMPLEMENTAR (TRANSPARÊNCIA EM 2 NÍVEIS) -->
+      <section class="roadmap-section">
+        <div class="container">
+          <div class="sec-head">
+            <span class="eyebrow">Transparência total</span>
+            <h2>O que pretendo implementar</h2>
+            <p class="sec-sub">
+              Um projeto sério construído junto com o comércio do bairro — quem entra agora recebe tudo sem custo extra.
+            </p>
+          </div>
+
+          <div class="roadmap-grid">
+            <div class="road-col">
+              <span class="road-pill next">Próximos passos</span>
+
+              <div class="road-item">
+                <h3>Integração com Google Maps</h3>
+                <p>
+                  Seu catálogo direto no perfil da loja no Google e novidades publicadas no TapIn indo automaticamente pro Google Maps.
+                </p>
+              </div>
+
+              <div class="road-item">
+                <h3>Google Shopping local</h3>
+                <p>
+                  Seus produtos aparecendo gratuitamente nas buscas do Google pra quem procura perto do seu bairro.
+                </p>
+              </div>
+            </div>
+
+            <div class="road-col future">
+              <span class="road-pill vision">Visão de futuro · conforme o bairro crescer</span>
+
+              <div class="road-item">
+                <h3>Entregas locais ponta a ponta</h3>
+                <p>
+                  Quando tivermos uma rede forte de comércios vizinhos, rotas casadas de entrega no bairro: custo justo pra sua loja e pagamento melhor pro entregador.
+                </p>
+              </div>
+
+              <div class="road-note">
+                Atendimento de ponta a ponta pro comércio local — começando simples hoje e crescendo junto com quem acreditar desde o início.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. FECHAMENTO CTA (CAMPO OPCIONAL DISCRETO, SEM POPUP) -->
+      <section class="closing-section">
+        <div class="container">
+          <div class="closing-card">
+            <div>
+              <span class="eyebrow">Vamos conversar?</span>
+              <h2>Quer ver como ficaria na sua loja?</h2>
+              <p>
+                Abra a demonstração agora ou me chame no WhatsApp — sem compromisso.
+              </p>
+            </div>
+
+            <div class="closing-form">
+              <label class="closing-input-wrap">
+                <span>Nome da sua loja (opcional)</span>
+                <input
+                  id="closing-store-input"
+                  type="text"
+                  maxlength="60"
+                  placeholder="Ex.: Pet Shop do Bairro"
+                  autocomplete="organization"
+                />
+              </label>
+
+              <div class="closing-actions">
+                <button type="button" class="btn-primary js-zap">
+                  💬 Chamar Victor no WhatsApp
+                </button>
+                <button type="button" class="btn-secondary js-demo">
+                  Abrir demonstração →
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
+
+    <footer class="page-footer">
+      <div class="container footer-inner">
+        <span>Feito por <strong>Victor Hugo</strong> · Penha Circular, RJ</span>
+        <a href="/">Ver portfólio →</a>
+      </div>
+    </footer>
+
+    <!-- Barra fixa discreta no mobile -->
+    <div class="mobile-sticky-cta" aria-label="Ações rápidas">
+      <button type="button" class="btn-secondary small js-demo">Ver demo</button>
+      <button type="button" class="btn-primary small js-zap">💬 WhatsApp</button>
+    </div>
 
     <script>
       ;(function () {
-        // Link geral do cartão é /tapin; lojas específicas usam /tapin?l=<slug>
         const params = new URLSearchParams(window.location.search)
         const slug = (params.get('l') || 'cartao').trim()
 
+        // 1. Tracking de visita e permanência no CRM em Go
         const startedAt = Date.now()
         let leaveSent = false
 
@@ -126,24 +442,101 @@
         })
         window.addEventListener('pagehide', sendLeave)
 
-        // Registra a visita ao abrir o QR/link
         fetch('/api/crm/visit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ slug, referer: document.referrer || '' }),
         }).catch(() => {})
 
-        const demoBtn = document.getElementById('demo-btn') as HTMLButtonElement
-        const zapBtn = document.getElementById('zap-btn') as HTMLButtonElement
-        const statusEl = document.getElementById('status-msg')!
+        // 2. Transparência ao vivo (GET /api/public/projects/tapin/stats)
+        fetch('/api/public/projects/tapin/stats')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (!data || typeof data.subscribers !== 'number') return
+            const subs = Math.max(0, data.subscribers)
+            const goal = Number(data.founderGoal) || 10
+            const unit = data.unitLabel || 'comércios'
+            const bannerText = document.getElementById('founder-text')
+            const countLabel = document.getElementById('founder-count-label')
+            const subLabel = document.getElementById('founder-sub-label')
+            const bar = document.getElementById('founder-bar')
 
+            if (goal > 0 && subs < goal) {
+              const txt =
+                subs === 0
+                  ? `Turma fundadora · 0 de ${goal} ${unit} · Seja o 1º do bairro`
+                  : `Turma fundadora · ${subs} de ${goal} ${unit} no ar`
+              if (bannerText) bannerText.textContent = txt
+              if (countLabel) countLabel.textContent = `${subs} de ${goal} ${unit}`
+              if (subLabel) {
+                subLabel.textContent =
+                  subs === 0
+                    ? 'Primeira vaga aberta agora'
+                    : `${goal - subs} vaga${goal - subs === 1 ? '' : 's'} restante${goal - subs === 1 ? '' : 's'}`
+              }
+              if (bar) {
+                const pct = Math.max(5, Math.min(100, Math.round((subs / goal) * 100)))
+                bar.style.width = `${pct}%`
+              }
+            } else {
+              if (bannerText) bannerText.textContent = `${subs} ${unit} usando o TapIn`
+              if (countLabel) countLabel.textContent = `${subs} ${unit} ativos`
+              if (bar) bar.style.width = '100%'
+            }
+          })
+          .catch(() => {})
+
+        // 3. Simulador interativo de 10s (sem popup, sem cadastro)
+        const simSender = document.getElementById('sim-sender')!
+        const simBody = document.getElementById('sim-body')!
+        const simInput = document.getElementById('sim-store-input') as HTMLInputElement
+        const closingInput = document.getElementById('closing-store-input') as HTMLInputElement
+        const simTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.sim-tab'))
+        const notifCard = document.getElementById('notif-card')!
+
+        let currentDefaultName = 'Pet Shop do Bairro'
+
+        function syncSenderName(val: string) {
+          const clean = val.trim()
+          simSender.textContent = clean || currentDefaultName
+        }
+
+        function pulseNotif() {
+          notifCard.classList.remove('pulse')
+          void notifCard.offsetWidth
+          notifCard.classList.add('pulse')
+        }
+
+        for (const tab of simTabs) {
+          tab.addEventListener('click', () => {
+            for (const other of simTabs) other.classList.remove('active')
+            tab.classList.add('active')
+            currentDefaultName = tab.dataset.defaultName || 'Sua Loja'
+            simBody.textContent = tab.dataset.msg || ''
+            syncSenderName(simInput.value)
+            pulseNotif()
+          })
+        }
+
+        simInput.addEventListener('input', () => {
+          closingInput.value = simInput.value
+          syncSenderName(simInput.value)
+        })
+
+        closingInput.addEventListener('input', () => {
+          simInput.value = closingInput.value
+          syncSenderName(closingInput.value)
+        })
+
+        // 4. Botões Demo e WhatsApp (mantém #demo-btn e #zap-btn + todos os .js-demo / .js-zap)
+        const statusEl = document.getElementById('status-msg')!
         function showStatus(msg: string) {
           statusEl.textContent = msg
           statusEl.hidden = !msg
         }
 
-        demoBtn.addEventListener('click', async () => {
-          demoBtn.disabled = true
+        async function openDemo(btn: HTMLButtonElement) {
+          btn.disabled = true
           showStatus('Abrindo demonstração…')
           try {
             const resp = await fetch('/api/crm/event', {
@@ -164,13 +557,17 @@
           } catch {
             showStatus('Sem resposta do servidor agora. Tente novamente.')
           } finally {
-            demoBtn.disabled = false
+            btn.disabled = false
           }
-        })
+        }
 
-        zapBtn.addEventListener('click', async () => {
-          zapBtn.disabled = true
+        async function openWhatsApp(btn: HTMLButtonElement) {
+          btn.disabled = true
           showStatus('Preparando contato…')
+          const storeName = (closingInput.value || simInput.value || '').trim()
+          const msg = storeName
+            ? `Olá Victor! Sou da ${storeName}, vi o TapIn (${slug}) e quero saber mais.`
+            : `Olá Victor! Vi o TapIn (${slug}) e quero saber mais sobre a turma fundadora.`
           try {
             const resp = await fetch('/api/crm/event', {
               method: 'POST',
@@ -178,7 +575,8 @@
               body: JSON.stringify({
                 slug,
                 kind: 'whatsapp_click',
-                text: `Olá Victor! Vi o TapIn (${slug}) e quero saber mais.`,
+                text: msg,
+                storeName,
               }),
             })
             const data = (await resp.json().catch(() => ({}))) as {
@@ -191,152 +589,205 @@
               return
             }
             showStatus(
-              data.error || 'Contato indisponível no momento — escreva para contato@victorhugo.info.'
+              data.error ||
+                'Contato indisponível no momento — escreva para contato@victorhugo.info.'
             )
           } catch {
             showStatus('Erro de rede — escreva para contato@victorhugo.info.')
           } finally {
-            zapBtn.disabled = false
+            btn.disabled = false
           }
-        })
+        }
+
+        for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>('.js-demo'))) {
+          btn.addEventListener('click', () => void openDemo(btn))
+        }
+        for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>('.js-zap'))) {
+          btn.addEventListener('click', () => void openWhatsApp(btn))
+        }
       })()
     </script>
   </body>
 </html>
 
 <style>
+  :root {
+    --bg: #111114;
+    --bg-alt: #16161b;
+    --card: #1b1b21;
+    --line: #2a2a33;
+    --text: #fafafa;
+    --muted: #a1a1aa;
+    --accent: #d4855c;
+    --accent-bright: #e3986f;
+    --accent-soft: rgba(212, 133, 92, 0.14);
+    --green: #4ade80;
+  }
+
   * {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
   }
 
+  html {
+    background: var(--bg);
+    scroll-behavior: smooth;
+  }
+
   body {
-    min-height: 100vh;
-    background: #141417;
-    color: #fafafa;
-    font-family:
-      'Inter',
-      system-ui,
-      -apple-system,
-      'Segoe UI',
-      Roboto,
-      sans-serif;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1.5rem 1rem;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: 4.5rem;
   }
 
-  .wrap {
+  h1,
+  h2,
+  h3 {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  .container {
     width: 100%;
-    max-width: 34rem;
+    max-width: 1060px;
+    margin: 0 auto;
+    padding: 0 1.25rem;
   }
 
-  .card {
-    background: #1b1b20;
-    border: 1px solid #2b2b33;
-    border-bottom: 4px solid #d4855c;
-    border-radius: 18px;
-    padding: 1.75rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
+  /* Topbar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(17, 17, 20, 0.86);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
   }
 
-  .top {
+  .topbar-inner {
+    height: 60px;
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    gap: 0.75rem;
-    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1rem;
   }
 
-  .tapin-mark {
+  .brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .brand-lockup img {
+    border-radius: 8px;
+    display: block;
+  }
+
+  .brand-lockup strong {
+    display: block;
+    font-size: 0.98rem;
+    line-height: 1.1;
+  }
+
+  .brand-lockup span {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--accent);
+    letter-spacing: 0.04em;
+  }
+
+  .site-link {
+    font-family: ui-monospace, monospace;
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  .site-link:hover {
+    color: var(--text);
+  }
+
+  /* Hero */
+  .hero {
+    padding: 2.5rem 0 3.25rem;
+    background:
+      radial-gradient(620px 320px at 85% 0%, rgba(212, 133, 92, 0.16), transparent 65%),
+      var(--bg);
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.12fr 0.88fr;
+    gap: 2.5rem;
+    align-items: center;
+  }
+
+  .founder-live {
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.5rem;
+    padding: 0.4rem 0.8rem;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    border: 1px solid rgba(212, 133, 92, 0.45);
+    color: var(--accent-bright);
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin-bottom: 1.15rem;
   }
 
-  .tapin-mark img {
-    border-radius: 7px;
+  .live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--green);
+    box-shadow: 0 0 10px rgba(74, 222, 128, 0.85);
     flex-shrink: 0;
   }
 
-  .pill {
-    padding: 0.35rem 0.75rem;
-    border-radius: 999px;
-    background: #241b17;
-    border: 1px solid #d4855c;
-    color: #d4855c;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-  }
-
-  .brand {
-    color: #a1a1aa;
-    font-size: 0.82rem;
-    text-decoration: none;
-    font-family: ui-monospace, monospace;
-  }
-
   h1 {
-    font-size: 1.65rem;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
+    font-size: clamp(1.9rem, 4vw, 2.85rem);
+    line-height: 1.1;
     color: #ffffff;
+    margin-bottom: 1rem;
+  }
+
+  h1 span {
+    display: block;
+    color: var(--accent-bright);
+    margin-top: 0.25rem;
   }
 
   .lead {
-    color: #b4b4be;
-    font-size: 0.98rem;
-    line-height: 1.55;
+    color: #c4c4cc;
+    font-size: 1.04rem;
+    line-height: 1.6;
+    max-width: 52ch;
+    margin-bottom: 1.5rem;
   }
 
-  .points {
-    list-style: none;
+  .hero-actions {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
     gap: 0.75rem;
-    padding: 0.9rem 1rem;
-    border-radius: 12px;
-    background: #141417;
-    border: 1px solid #26262e;
-  }
-
-  .points li {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-  }
-
-  .points strong {
-    font-size: 0.92rem;
-    color: #f4f4f5;
-  }
-
-  .points span {
-    font-size: 0.84rem;
-    color: #9ca3af;
-    line-height: 1.4;
-  }
-
-  .actions {
-    display: flex;
-    flex-direction: column;
-    gap: 0.7rem;
   }
 
   button {
-    width: 100%;
-    padding: 0.9rem 1.1rem;
-    border-radius: 12px;
     font: inherit;
     font-weight: 700;
-    font-size: 0.98rem;
+    border-radius: 12px;
+    padding: 0.9rem 1.25rem;
+    font-size: 0.96rem;
     cursor: pointer;
-    transition: opacity 0.15s ease;
+    transition: transform 0.12s ease, filter 0.15s ease, border-color 0.15s ease;
+  }
+
+  button:active {
+    transform: scale(0.99);
   }
 
   button:disabled {
@@ -345,36 +796,600 @@
   }
 
   .btn-primary {
-    background: #d4855c;
-    color: #141417;
+    background: var(--accent);
+    color: #111114;
     border: none;
   }
 
+  .btn-primary:hover {
+    filter: brightness(1.08);
+  }
+
   .btn-secondary {
-    background: transparent;
-    color: #fafafa;
-    border: 1px solid #383844;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid #3a3a47;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--accent);
   }
 
   .status {
-    font-size: 0.85rem;
-    color: #d4855c;
-    text-align: center;
+    margin-top: 0.75rem;
+    font-size: 0.86rem;
+    color: var(--accent-bright);
   }
 
-  footer {
+  .trust-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.35rem;
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+
+  .trust-row strong {
+    color: var(--text);
+  }
+
+  /* Simulador / Mockup Celular */
+  .sim-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .phone-frame {
+    background: linear-gradient(160deg, #21212b 0%, #141419 100%);
+    border: 2px solid #31313d;
+    border-radius: 28px;
+    padding: 1rem 1rem 1.25rem;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
+
+  .phone-notch {
+    width: 84px;
+    height: 6px;
+    border-radius: 999px;
+    background: #30303b;
+    margin: 0 auto 1.15rem;
+  }
+
+  .phone-clock {
+    text-align: center;
+    margin-bottom: 1.15rem;
+  }
+
+  .phone-clock strong {
+    display: block;
+    font-size: 2.35rem;
+    font-weight: 800;
+    line-height: 1;
+    color: #ffffff;
+  }
+
+  .phone-clock span {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .notif-card {
+    background: rgba(255, 255, 255, 0.95);
+    color: #141417;
+    border-radius: 16px;
+    padding: 0.9rem 1rem;
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
+    border-left: 4px solid var(--accent);
+  }
+
+  .notif-card.pulse {
+    animation: pop 0.24s ease;
+  }
+
+  @keyframes pop {
+    0% { transform: scale(0.97); }
+    60% { transform: scale(1.015); }
+    100% { transform: scale(1); }
+  }
+
+  .notif-head {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .notif-head img {
+    border-radius: 5px;
+    flex-shrink: 0;
+  }
+
+  .notif-head strong {
+    font-size: 0.86rem;
+    color: #111114;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .notif-time {
+    font-size: 0.72rem;
+    color: #71717a;
+  }
+
+  .notif-card p {
+    font-size: 0.9rem;
+    line-height: 1.4;
+    color: #27272a;
+    font-weight: 500;
+  }
+
+  .notif-stack-hint {
+    margin-top: 0.85rem;
+    text-align: center;
+    font-size: 0.74rem;
+    color: var(--accent-bright);
+  }
+
+  .sim-controls {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .sim-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.4rem;
+  }
+
+  .sim-tab {
+    padding: 0.5rem 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    border-radius: 9px;
+    background: var(--bg);
+    color: var(--muted);
+    border: 1px solid var(--line);
+  }
+
+  .sim-tab.active {
+    background: var(--accent-soft);
+    color: var(--accent-bright);
+    border-color: var(--accent);
+  }
+
+  .sim-input-wrap,
+  .closing-input-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .sim-input-wrap span,
+  .closing-input-wrap span {
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  input {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid #353542;
+    border-radius: 10px;
+    padding: 0.65rem 0.8rem;
+    font: inherit;
+    font-size: 0.92rem;
+  }
+
+  input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  /* Seções */
+  section {
+    padding: 3rem 0;
+  }
+
+  .steps-section {
+    background: var(--bg-alt);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .sec-head {
+    max-width: 40rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .eyebrow {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.45rem;
+  }
+
+  h2 {
+    font-size: clamp(1.5rem, 3.2vw, 2.1rem);
+    line-height: 1.18;
+    color: #ffffff;
+  }
+
+  .sec-sub {
+    color: var(--muted);
+    margin-top: 0.55rem;
+    font-size: 0.98rem;
+  }
+
+  .steps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+
+  .step-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .step-media {
+    position: relative;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+    background: #141417;
+  }
+
+  .step-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+    display: block;
+  }
+
+  .step-num {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(17, 17, 20, 0.85);
+    border: 1px solid rgba(212, 133, 92, 0.6);
+    color: var(--accent-bright);
+    font-size: 0.75rem;
+    font-weight: 800;
+  }
+
+  .step-body {
+    padding: 1.15rem 1.2rem 1.3rem;
+  }
+
+  .step-body h3 {
+    font-size: 1.08rem;
+    margin-bottom: 0.35rem;
+    color: #ffffff;
+  }
+
+  .step-body p {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  /* Comparação + Turma Fundadora */
+  .offer-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  .compare-card,
+  .founder-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 1.6rem;
+  }
+
+  .founder-card {
+    border-color: rgba(212, 133, 92, 0.55);
+    background: linear-gradient(180deg, rgba(212, 133, 92, 0.08) 0%, var(--card) 50%);
+  }
+
+  .compare-list {
+    list-style: none;
+    margin-top: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+
+  .compare-list li {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding-top: 0.9rem;
-    border-top: 1px solid #26262e;
-    font-size: 0.82rem;
-    color: #8b8b96;
+    gap: 1rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    font-size: 0.88rem;
   }
 
-  footer a {
-    color: #d4855c;
+  .compare-list span {
+    color: var(--muted);
+  }
+
+  .compare-list strong {
+    color: #ffffff;
+    text-align: right;
+  }
+
+  .founder-badge {
+    display: inline-block;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #111114;
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 0.65rem;
+  }
+
+  .progress-block {
+    margin: 1.15rem 0 1.25rem;
+    padding: 0.85rem 0.95rem;
+    border-radius: 12px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+  }
+
+  .progress-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .progress-head strong {
+    font-size: 0.95rem;
+    color: var(--accent-bright);
+  }
+
+  .progress-head span {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .progress-track {
+    height: 8px;
+    border-radius: 999px;
+    background: #272731;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent) 0%, #f59e0b 100%);
+    transition: width 0.35s ease;
+  }
+
+  .perks {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+
+  .perks li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding-left: 0.85rem;
+    border-left: 2px solid var(--accent);
+  }
+
+  .perks strong {
+    font-size: 0.94rem;
+    color: #ffffff;
+  }
+
+  .perks span {
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+
+  /* Roadmap */
+  .roadmap-section {
+    background: var(--bg-alt);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .roadmap-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  .road-col {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 1.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .road-col.future {
+    border-style: dashed;
+    border-color: rgba(212, 133, 92, 0.45);
+  }
+
+  .road-pill {
+    align-self: flex-start;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .road-pill.next {
+    background: rgba(74, 222, 128, 0.12);
+    color: #86efac;
+    border: 1px solid rgba(74, 222, 128, 0.35);
+  }
+
+  .road-pill.vision {
+    background: var(--accent-soft);
+    color: var(--accent-bright);
+    border: 1px solid rgba(212, 133, 92, 0.4);
+  }
+
+  .road-item h3 {
+    font-size: 1.02rem;
+    margin-bottom: 0.25rem;
+    color: #ffffff;
+  }
+
+  .road-item p {
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+
+  .road-note {
+    margin-top: auto;
+    padding: 0.85rem;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    font-size: 0.84rem;
+    color: #d4d4d8;
+  }
+
+  /* Fechamento */
+  .closing-card {
+    background: linear-gradient(135deg, #1f1917 0%, #1b1b21 60%);
+    border: 1px solid rgba(212, 133, 92, 0.45);
+    border-radius: 18px;
+    padding: 1.75rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    align-items: center;
+  }
+
+  .closing-card p {
+    margin-top: 0.5rem;
+    color: var(--muted);
+    font-size: 0.94rem;
+  }
+
+  .closing-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .closing-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+
+  .closing-actions button {
+    flex: 1;
+    min-width: 170px;
+  }
+
+  /* Footer */
+  .page-footer {
+    border-top: 1px solid var(--line);
+    padding: 1.4rem 0;
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+
+  .footer-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .page-footer a {
+    color: var(--accent-bright);
     text-decoration: none;
     font-weight: 600;
+  }
+
+  /* Barra fixa mobile */
+  .mobile-sticky-cta {
+    display: none;
+  }
+
+  @media (max-width: 860px) {
+    .hero-grid,
+    .steps-grid,
+    .offer-grid,
+    .roadmap-grid,
+    .closing-card {
+      grid-template-columns: 1fr;
+    }
+
+    .hero {
+      padding: 1.65rem 0 2.5rem;
+    }
+
+    .hero-actions button {
+      width: 100%;
+    }
+
+    .mobile-sticky-cta {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 50;
+      display: grid;
+      grid-template-columns: 0.85fr 1.15fr;
+      gap: 0.6rem;
+      padding: 0.65rem 1rem calc(0.65rem + env(safe-area-inset-bottom));
+      background: rgba(17, 17, 20, 0.94);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--line);
+    }
+
+    .mobile-sticky-cta .small {
+      padding: 0.72rem 0.85rem;
+      font-size: 0.9rem;
+    }
   }
 </style>
