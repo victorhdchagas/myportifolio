@@ -5,40 +5,68 @@ import MobileNav from '../../components/organisms/MobileNav.astro'
 import ShareButton from '../../components/atoms/ShareButton.astro'
 import ShareModal from '../../components/molecules/ShareModal.astro'
 
-import { getCollection } from 'astro:content'
-import { db, Authors } from 'astro:db'
-import { eq } from 'astro:db'
+import { getCollection, type CollectionEntry } from 'astro:content'
 import fs from 'fs'
 import path from 'path'
 
 export async function getStaticPaths() {
-  const articles = await getCollection('adrift-notes', ({ data }) => {
-    return !data.draft
-  })
+  const articles = (
+    await getCollection('adrift-notes', ({ data }) => !data.draft)
+  ).sort((a, b) => b.data.publishDate.getTime() - a.data.publishDate.getTime())
 
-  return articles.map((article) => ({
+  return articles.map((article, index) => ({
     params: { slug: article.slug },
-    props: { article },
+    props: {
+      article,
+      newerArticle: index > 0 ? articles[index - 1] : null,
+      olderArticle: index < articles.length - 1 ? articles[index + 1] : null,
+    },
   }))
 }
 
-const { article } = Astro.props
+interface Props {
+  article: CollectionEntry<'adrift-notes'>
+  newerArticle: CollectionEntry<'adrift-notes'> | null
+  olderArticle: CollectionEntry<'adrift-notes'> | null
+}
 
-// Render the article content
+const { article, newerArticle, olderArticle } = Astro.props
 const { Content } = await article.render()
 
-// Get author information
-const author = await db.select().from(Authors).where(eq(Authors.id, 1)).get()
+const wordCount = article.body.trim().split(/\s+/).filter(Boolean).length
+const readingTime = Math.max(1, Math.ceil(wordCount / 200))
+const hasAudio = fs.existsSync(
+  path.join(process.cwd(), 'public', 'audio', `${article.slug}.mp3`)
+)
 
-// Calculate reading time (average 200 words per minute)
-const wordCount = article.body.split(/\s+/).length
-const readingTime = Math.ceil(wordCount / 200)
-
-// Generate metadata for SEO
-const title = `${article.data.title} - Adrift Notes`
+const title = `${article.data.title} — Adrift Notes`
 const description = article.data.description
-const url = `https://victorhugo.info/adrift-notes/${article.slug}`
+const url = `https://victorhugo.info/adrift-notes/${article.slug}/`
 const publishDate = article.data.publishDate.toISOString()
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  headline: article.data.title,
+  description,
+  datePublished: publishDate,
+  dateModified: publishDate,
+  inLanguage: 'pt-BR',
+  url,
+  mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+  image: 'https://victorhugo.info/og-image.png',
+  keywords: article.data.tags?.join(', '),
+  author: {
+    '@type': 'Person',
+    name: 'Victor Hugo Damascena das Chagas',
+    url: 'https://victorhugo.info/',
+  },
+  publisher: {
+    '@type': 'Person',
+    name: 'Victor Hugo Damascena das Chagas',
+    url: 'https://victorhugo.info/',
+  },
+}
 ---
 
 <html lang="pt-BR">
@@ -49,558 +77,494 @@ const publishDate = article.data.publishDate.toISOString()
     <meta name="generator" content={Astro.generator} />
     <ThemeHead />
 
-    <!-- SEO Meta Tags -->
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="keywords" content={article.data.tags?.join(', ')} />
+    {article.data.tags && (
+      <meta name="keywords" content={article.data.tags.join(', ')} />
+    )}
     <meta name="author" content="Victor Hugo" />
-    <meta name="article:published_time" content={publishDate} />
+    <link rel="canonical" href={url} />
 
-    <!-- Open Graph / Facebook -->
     <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Victor Hugo" />
     <meta property="og:url" content={url} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
+    <meta property="og:image" content="https://victorhugo.info/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="pt_BR" />
     <meta property="article:published_time" content={publishDate} />
     <meta property="article:author" content="Victor Hugo" />
 
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content={url} />
-    <meta property="twitter:title" content={title} />
-    <meta property="twitter:description" content={description} />
-   </head>
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content="https://victorhugo.info/og-image.png" />
+
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  </head>
   <body>
     <Navbar />
-    <main>
-      <article class="adrift-article">
-        <div class="container">
+    <main class="article-page">
+      <article class="container">
+        <header class="article-header">
+          <a href="/adrift-notes/" class="breadcrumb">← Adrift Notes</a>
 
-           <!-- Article Header with Metadata -->
-           <header class="article-header">
-             <div class="article-meta-section">
-               <div class="author-info">
-                 {author?.avatar && (
-                   <img
-                     src={author.avatar}
-                     alt={`${author.name} avatar`}
-                     class="author-avatar"
-                     loading="lazy"
-                   />
-                 )}
-                 <div class="author-details">
-                   <span class="author-label">Autor</span>
-                   <span class="author-name">{author?.name || 'Victor Hugo'}</span>
-                 </div>
-               </div>
+          <h1 class="article-title">{article.data.title}</h1>
+          <p class="article-description">{article.data.description}</p>
 
-               <div class="article-meta">
-                 <div class="meta-item">
-                   <span class="meta-label">Data de publicação</span>
-                   <time class="meta-value" datetime={article.data.publishDate.toISOString()}>
-                     {article.data.publishDate.toLocaleDateString('pt-BR', {
-                       year: 'numeric',
-                       month: 'long',
-                       day: 'numeric'
-                     })}
-                   </time>
-                 </div>
-
-                 <div class="meta-item">
-                   <span class="meta-label">Tempo de leitura</span>
-                   <span class="meta-value">{readingTime} min de leitura</span>
-                 </div>
-               </div>
-
-               {article.data.tags && article.data.tags.length > 0 && (
-                 <div class="article-tags">
-                   {article.data.tags.map((tag) => (
-                     <span class="tag">{tag}</span>
-                   ))}
-                 </div>
-               )}
-             </div>
-
-           <!-- Audio Player -->
-           {fs.existsSync(path.join(process.cwd(), 'public', 'audio', `${article.slug}.mp3`)) && (
-             <div class="audio-player">
-               
-               <audio id="article-audio" controls>
-                 <source src={`/audio/${article.slug}.mp3`} type="audio/mpeg" />
-                 Seu navegador não suporta o elemento de áudio.
-               </audio>
-               <h3>Ouça este artigo</h3>
-                <script>
-                  const audio = document.getElementById('article-audio') as HTMLAudioElement;
-                  if (audio) {
-                    audio.playbackRate = 1.25;
-                  }
-                </script>
-             </div>
-           )}
-
-             <h1 class="article-title">{article.data.title}</h1>
-             <p class="article-description">{article.data.description}</p>
-
-             <ShareButton title={title} url={url} />
-           </header>
-
-           <!-- Article Content -->
-            <div class="article-content">
-              <Content />
+          <div class="meta-bar">
+            <div class="meta-details">
+              <span class="meta-author">Victor Hugo</span>
+              <span aria-hidden="true">·</span>
+              <time datetime={publishDate}>
+                {article.data.publishDate.toLocaleDateString('pt-BR', {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric',
+                })}
+              </time>
+              <span aria-hidden="true">·</span>
+              <span>{readingTime} min de leitura</span>
             </div>
+            <ShareButton title={title} url={url} />
+          </div>
 
-           <!-- Author Section -->
-          {author && (
-            <section class="author-section">
-              <h2>Mais sobre o autor</h2>
-              <div class="author-card">
-                {author.avatar && (
-                  <img
-                    src={author.avatar}
-                    alt={`${author.name} avatar`}
-                    class="author-avatar-large"
-                    loading="lazy"
-                  />
-                )}
-                <div class="author-content">
-                  <h3 class="author-name">{author.name}</h3>
-                  <p class="author-bio">{author.bio}</p>
-                  <div class="author-links">
-                    {author.nostr && (
-                      <a
-                        href={`https://primal.net/p/${author.nostr}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="author-link"
-                        title="Nostr"
-                      >
-                        🟣
-                      </a>
-                    )}
-                    {author.email && (
-                      <a
-                        href={`mailto:${author.email}`}
-                        class="author-link"
-                        title="Email"
-                      >
-                        ✉️
-                      </a>
-                    )}
-                    {author.twitter && (
-                      <a
-                        href={author.twitter}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="author-link"
-                        title="Twitter"
-                      >
-                        🐦
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </section>
+          {article.data.tags && article.data.tags.length > 0 && (
+            <div class="article-tags">
+              {article.data.tags.map((tag) => (
+                <a
+                  href={`/adrift-notes/?tag=${encodeURIComponent(tag)}`}
+                  class="tag"
+                >
+                  {tag}
+                </a>
+              ))}
+            </div>
           )}
 
-          <!-- Navigation -->
-          <nav class="article-navigation">
-            <a href="/adrift-notes" class="back-btn">← Voltar para Adrift Notes</a>
-          </nav>
+          {hasAudio && (
+            <div class="audio-card">
+              <div class="audio-head">
+                <span class="audio-label">Ouça esta nota</span>
+                <div class="speed-group" role="group" aria-label="Velocidade do áudio">
+                  <button type="button" class="speed-btn" data-rate="1">1×</button>
+                  <button type="button" class="speed-btn active" data-rate="1.25">1.25×</button>
+                  <button type="button" class="speed-btn" data-rate="1.5">1.5×</button>
+                </div>
+              </div>
+              <audio id="article-audio" controls preload="metadata">
+                <source src={`/audio/${article.slug}.mp3`} type="audio/mpeg" />
+                Seu navegador não suporta o elemento de áudio.
+              </audio>
+            </div>
+          )}
+        </header>
+
+        <div class="article-content">
+          <Content />
         </div>
+
+        {(newerArticle || olderArticle) && (
+          <nav class="adjacent-nav" aria-label="Outras notas">
+            {olderArticle ? (
+              <a
+                href={`/adrift-notes/${olderArticle.slug}/`}
+                class="adjacent-card"
+              >
+                <span class="adjacent-label">← Nota anterior</span>
+                <strong>{olderArticle.data.title}</strong>
+              </a>
+            ) : (
+              <div />
+            )}
+
+            {newerArticle ? (
+              <a
+                href={`/adrift-notes/${newerArticle.slug}/`}
+                class="adjacent-card align-right"
+              >
+                <span class="adjacent-label">Próxima nota →</span>
+                <strong>{newerArticle.data.title}</strong>
+              </a>
+            ) : (
+              <div />
+            )}
+          </nav>
+        )}
+
+        <footer class="article-footer">
+          <a href="/adrift-notes/" class="back-link">← Todas as notas</a>
+          <a href="/#contact" class="contact-link">Falar com Victor →</a>
+        </footer>
       </article>
-      </main>
+    </main>
 
-      <MobileNav />
+    <MobileNav />
+    <ShareModal title={title} url={url} />
 
-      <ShareModal title={title} url={url} />
-
-     
+    <script>
+      const audio = document.getElementById(
+        'article-audio'
+      ) as HTMLAudioElement | null
+      const speedBtns = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('.speed-btn')
+      )
+      if (audio) {
+        audio.playbackRate = 1.25
+        for (const btn of speedBtns) {
+          btn.addEventListener('click', () => {
+            const rate = Number(btn.dataset.rate || '1')
+            audio.playbackRate = rate
+            for (const other of speedBtns) {
+              other.classList.toggle('active', other === btn)
+            }
+          })
+        }
+      }
+    </script>
   </body>
 </html>
 
 <style>
-  .adrift-article {
-    padding: 5rem 0;
+  .article-page {
+    padding: 5.5rem 0 6rem;
     background: var(--bg-primary);
     min-height: 100vh;
   }
 
   .container {
-    max-width: 800px;
+    max-width: 46rem;
     margin: 0 auto;
-    padding: 0 2rem;
+    padding: 0 1.5rem;
   }
 
   .article-header {
-    margin-bottom: 4rem;
     padding-bottom: 2rem;
+    margin-bottom: 2.5rem;
     border-bottom: 1px solid var(--border-color);
   }
 
-  .article-meta-section {
-    display: flex;
-    flex-direction: column;
-    gap: 2rem;
-    margin-bottom: 3rem;
+  .breadcrumb {
+    display: inline-block;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-accent);
+    text-decoration: none;
+    margin-bottom: 1.25rem;
   }
 
-  .author-info {
+  .breadcrumb:hover {
+    color: var(--accent-ink);
+  }
+
+  .article-title {
+    font-size: clamp(1.9rem, 4.4vw, 2.7rem);
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.14;
+    margin: 0 0 1rem;
+  }
+
+  .article-description {
+    font-size: 1.12rem;
+    color: var(--text-secondary);
+    line-height: 1.65;
+    margin: 0 0 1.5rem;
+  }
+
+  .meta-bar {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.15rem;
   }
 
-  .author-avatar {
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 2px solid var(--border-color);
-  }
-
-  .author-details {
+  .meta-details {
     display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    font-size: 0.88rem;
+    color: var(--text-muted);
   }
 
-  .author-label {
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-    text-transform: uppercase;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-  }
-
-  .author-name {
-    font-size: 1.1rem;
+  .meta-author {
     color: var(--text-primary);
     font-weight: 600;
-  }
-
-  .article-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  .meta-item {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-
-  .meta-label {
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-    text-transform: uppercase;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-  }
-
-  .meta-value {
-    font-size: 1rem;
-    color: var(--text-primary);
-    font-weight: 500;
   }
 
   .article-tags {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.45rem;
   }
 
   .tag {
-    background: var(--bg-tertiary);
+    background: var(--bg-secondary);
     color: var(--text-secondary);
-    padding: 0.25rem 0.75rem;
-    border-radius: 12px;
-    font-size: 0.75rem;
+    padding: 0.24rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
     font-weight: 500;
+    border: 1px solid var(--border-color);
+    text-decoration: none;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .tag:hover {
+    border-color: var(--text-accent);
+    color: var(--text-accent);
+  }
+
+  .audio-card {
+    margin-top: 1.5rem;
+    padding: 1rem 1.15rem;
+    border-radius: 12px;
+    background: var(--surface);
     border: 1px solid var(--border-color);
   }
 
-  .article-title {
-    font-size: 2.5rem;
-    font-weight: 700;
-    color: var(--text-primary);
-    margin-bottom: 1.5rem;
-    line-height: 1.2;
-    text-align: center;
+  .audio-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.65rem;
   }
 
-  .article-description {
-    font-size: 1.2rem;
+  .audio-label {
+    font-size: 0.82rem;
+    font-weight: 600;
     color: var(--text-secondary);
-    line-height: 1.6;
-    text-align: center;
-    max-width: 600px;
-    margin: 0 auto;
+  }
+
+  .speed-group {
+    display: inline-flex;
+    gap: 0.3rem;
+  }
+
+  .speed-btn {
+    padding: 0.2rem 0.5rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .speed-btn.active {
+    background: var(--text-accent);
+    border-color: var(--text-accent);
+    color: #ffffff;
+  }
+
+  .audio-card audio {
+    width: 100%;
+    height: 2.25rem;
   }
 
   .article-content {
-    max-width: 700px;
-    margin: 0 auto;
-  }
-
-  .audio-player {
-    width: 100%;
-    margin: 2rem 0 0;
-    padding: 1rem;
-    background: var(--bg-secondary);
-    text-align: left;
-  }
-
-  .audio-player h3 {
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: var(--text-primary);
-    margin-bottom: 0.5rem;
-  }
-
-  .audio-player audio {
-    width: 100%;
-    height:1.5rem;
-    max-width: none;
+    font-size: 1.04rem;
+    line-height: 1.8;
+    color: var(--text-secondary);
   }
 
   .article-content :global(h1),
   .article-content :global(h2),
   .article-content :global(h3),
-  .article-content :global(h4),
-  .article-content :global(h5),
-  .article-content :global(h6) {
+  .article-content :global(h4) {
     color: var(--text-primary);
-    margin-top: 2rem;
-    margin-bottom: 1rem;
-    line-height: 1.3;
-  }
-
-  .article-content :global(h1) {
-    font-size: 2rem;
+    margin: 2.25rem 0 0.9rem;
+    line-height: 1.28;
   }
 
   .article-content :global(h2) {
-    font-size: 1.75rem;
+    font-size: 1.55rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border-color);
   }
 
   .article-content :global(h3) {
-    font-size: 1.5rem;
+    font-size: 1.25rem;
   }
 
   .article-content :global(p) {
-    color: var(--text-secondary);
-    line-height: 1.7;
-    margin-bottom: 1.5rem;
+    margin: 0 0 1.35rem;
+  }
+
+  .article-content :global(strong) {
+    color: var(--text-primary);
   }
 
   .article-content :global(ul),
   .article-content :global(ol) {
-    color: var(--text-secondary);
-    margin-bottom: 1.5rem;
-    padding-left: 2rem;
+    margin: 0 0 1.4rem;
+    padding-left: 1.5rem;
   }
 
   .article-content :global(li) {
-    margin-bottom: 0.5rem;
-    line-height: 1.6;
+    margin-bottom: 0.45rem;
   }
 
   .article-content :global(code) {
-    background: var(--bg-tertiary);
+    background: var(--bg-secondary);
     color: var(--text-primary);
-    padding: 0.2rem 0.4rem;
-    border-radius: 4px;
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-    font-size: 0.9em;
+    padding: 0.15rem 0.4rem;
+    border-radius: 5px;
+    border: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.86em;
   }
 
   .article-content :global(pre) {
-    background: var(--bg-tertiary);
+    background: var(--bg-secondary);
     color: var(--text-primary);
-    padding: 1.5rem;
-    border-radius: 8px;
+    padding: 1.15rem 1.25rem;
+    border-radius: 10px;
     overflow-x: auto;
     margin: 1.5rem 0;
     border: 1px solid var(--border-color);
+    line-height: 1.55;
   }
 
   .article-content :global(pre code) {
     background: none;
+    border: none;
     padding: 0;
-    border-radius: 0;
   }
 
   .article-content :global(blockquote) {
-    border-left: 4px solid var(--text-accent);
-    padding-left: 1.5rem;
-    margin: 2rem 0;
-    color: var(--text-secondary);
-    font-style: italic;
+    border-left: 3px solid var(--text-accent);
+    background: var(--bg-secondary);
+    padding: 0.9rem 1.25rem;
+    border-radius: 0 10px 10px 0;
+    margin: 1.75rem 0;
+    color: var(--text-primary);
+  }
+
+  .article-content :global(blockquote p:last-child) {
+    margin-bottom: 0;
   }
 
   .article-content :global(a) {
     color: var(--text-accent);
-    text-decoration: none;
-    transition: color 0.2s ease;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .article-content :global(a:hover) {
     color: var(--accent-ink);
   }
 
+  .article-content :global(hr) {
+    border: none;
+    border-top: 1px solid var(--border-color);
+    margin: 2.25rem 0;
+  }
+
   .article-content :global(img) {
     max-width: 100%;
     height: auto;
-    border-radius: 8px;
-    margin: 2rem 0;
-  }
-
-  .author-section {
-    margin-top: 4rem;
-    padding: 2rem 0;
-    border-top: 1px solid var(--border-color);
-  }
-
-  .author-section h2 {
-    font-size: 1.5rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin-bottom: 2rem;
-    text-align: center;
-  }
-
-  .author-card {
-    display: flex;
-    align-items: center;
-    gap: 2rem;
-    background: var(--bg-secondary);
-    padding: 2rem;
-    border-radius: 12px;
+    border-radius: 10px;
+    margin: 1.75rem 0;
     border: 1px solid var(--border-color);
   }
 
-  .author-avatar-large {
-    width: 80px;
-    height: 80px;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 3px solid var(--border-color);
-  }
-
-  .author-content {
-    flex: 1;
-  }
-
-  .author-content .author-name {
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: var(--text-primary);
-    margin-bottom: 0.5rem;
-  }
-
-  .author-bio {
-    font-size: 1rem;
-    color: var(--text-secondary);
-    line-height: 1.6;
-    margin-bottom: 1.5rem;
-  }
-
-  .author-links {
-    display: flex;
+  .adjacent-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
-  }
-
-  .author-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: var(--bg-primary);
-    border: 2px solid var(--border-color);
-    color: var(--text-secondary);
-    text-decoration: none;
-    font-size: 1.2rem;
-    transition: all 0.2s ease;
-  }
-
-  .author-link:hover {
-    background: var(--text-accent);
-    border-color: var(--text-accent);
-    color: white;
-    transform: translateY(-2px);
-  }
-
-  .article-navigation {
-    margin-top: 4rem;
-    text-align: center;
+    margin-top: 3.25rem;
     padding-top: 2rem;
     border-top: 1px solid var(--border-color);
   }
 
-  .back-btn {
-    display: inline-block;
-    color: var(--text-accent);
+  .adjacent-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 1.1rem 1.2rem;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border-color);
     text-decoration: none;
-    font-weight: 500;
-    font-size: 1.1rem;
-    padding: 1rem 2rem;
-    border: 2px solid var(--text-accent);
-    border-radius: 25px;
-    transition: all 0.2s ease;
+    transition: border-color 0.15s ease;
   }
 
-  .back-btn:hover {
-    background: var(--text-accent);
-    color: white;
+  .adjacent-card:hover {
+    border-color: var(--text-accent);
   }
+
+  .adjacent-card.align-right {
+    text-align: right;
+  }
+
+  .adjacent-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-accent);
+  }
+
+  .adjacent-card strong {
+    font-size: 0.95rem;
+    color: var(--text-primary);
+    line-height: 1.35;
+  }
+
+  .article-footer {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .back-link,
+  .contact-link {
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .back-link {
+    color: var(--text-secondary);
+  }
+
+  .back-link:hover {
+    color: var(--text-primary);
+  }
+
+  .contact-link {
+    color: var(--text-accent);
+  }
+
+  .contact-link:hover {
+    color: var(--accent-ink);
+  }
+
   @media (max-width: 768px) {
-    .article-title {
-      font-size: 2rem;
+    .article-page {
+      padding: 4.75rem 0 6.5rem;
     }
 
-    .article-description {
-      font-size: 1.1rem;
+    .adjacent-nav {
+      grid-template-columns: 1fr;
     }
 
-    .article-meta-section {
-      gap: 1.5rem;
-    }
-
-    .author-info {
-      justify-content: center;
-    }
-
-    .article-meta {
-      align-items: center;
-      text-align: center;
-      gap: 1rem;
-    }
-
-    .article-content :global(h1) {
-      font-size: 1.75rem;
-    }
-
-    .article-content :global(h2) {
-      font-size: 1.5rem;
-    }
-
-    .article-content :global(h3) {
-      font-size: 1.25rem;
-    }
-
-    .author-card {
-      flex-direction: column;
-      text-align: center;
-      gap: 1.5rem;
-    }
-
-    .author-links {
-      justify-content: center;
+    .adjacent-card.align-right {
+      text-align: left;
     }
   }
 </style>

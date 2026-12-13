@@ -4,20 +4,50 @@ import Navbar from '../../components/organisms/Navbar.astro'
 import MobileNav from '../../components/organisms/MobileNav.astro'
 
 import { getCollection } from 'astro:content'
+import fs from 'fs'
+import path from 'path'
 
-// Get all adrift-notes articles
-const articles = await getCollection('adrift-notes', ({ data }) => {
-  return !data.draft
+const articles = (
+  await getCollection('adrift-notes', ({ data }) => !data.draft)
+).sort((a, b) => b.data.publishDate.getTime() - a.data.publishDate.getTime())
+
+const enriched = articles.map((article) => {
+  const words = article.body.trim().split(/\s+/).filter(Boolean).length
+  const readingTime = Math.max(1, Math.ceil(words / 200))
+  const hasAudio = fs.existsSync(
+    path.join(process.cwd(), 'public', 'audio', `${article.slug}.mp3`)
+  )
+  return { article, readingTime, hasAudio }
 })
 
-// Sort by publish date (newest first)
-articles.sort(
-  (a, b) => b.data.publishDate.getTime() - a.data.publishDate.getTime(),
-)
+const tagCounts = new Map<string, number>()
+for (const { article } of enriched) {
+  for (const tag of article.data.tags ?? []) {
+    tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
+  }
+}
+const allTags = [...tagCounts.entries()]
+  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  .map(([tag, count]) => ({ tag, count }))
 
 const title = 'Adrift Notes'
 const description =
   'Anotações sobre engenharia de software, arquitetura e aprendizados reais em produção.'
+const url = 'https://victorhugo.info/adrift-notes/'
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Blog',
+  name: `${title} — Victor Hugo`,
+  description,
+  url,
+  inLanguage: 'pt-BR',
+  author: {
+    '@type': 'Person',
+    name: 'Victor Hugo Damascena das Chagas',
+    url: 'https://victorhugo.info/',
+  },
+}
 ---
 
 <html lang="pt-BR">
@@ -28,259 +58,500 @@ const description =
     <meta name="generator" content={Astro.generator} />
     <ThemeHead />
 
-    <!-- SEO Meta Tags -->
     <title>{title} — Victor Hugo</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href="https://victorhugo.info/adrift-notes/" />
+    <link rel="canonical" href={url} />
 
-    <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://victorhugo.info/adrift-notes/" />
-    <meta property="og:title" content={title} />
+    <meta property="og:site_name" content="Victor Hugo" />
+    <meta property="og:url" content={url} />
+    <meta property="og:title" content={`${title} — Victor Hugo`} />
     <meta property="og:description" content={description} />
+    <meta property="og:image" content="https://victorhugo.info/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="pt_BR" />
 
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta
-      property="twitter:url"
-      content="https://victorhugo.info/adrift-notes/"
-    />
-    <meta property="twitter:title" content={title} />
-    <meta property="twitter:description" content={description} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={`${title} — Victor Hugo`} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content="https://victorhugo.info/og-image.png" />
+
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   </head>
   <body>
     <Navbar />
-    <main>
-      <section class="adrift-notes">
-        <div class="container">
-          <div class="section-header">
-            <h1 class="section-title">{title}</h1>
-            <p class="section-description">{description}</p>
+    <main class="notes-page">
+      <div class="container">
+        <header class="page-header">
+          <div class="header-top">
+            <span class="eyebrow">Learning in public</span>
+            <a href="/feed.xml" class="rss-link" title="Feed RSS das notas">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 11a9 9 0 0 1 9 9"></path>
+                <path d="M4 4a16 16 0 0 1 16 16"></path>
+                <circle cx="5" cy="19" r="1"></circle>
+              </svg>
+              Assinar RSS
+            </a>
           </div>
+          <h1 class="page-title">{title}</h1>
+          <p class="page-description">{description}</p>
+        </header>
 
-          <div class="articles-grid">
-            {
-              articles.map((article) => (
-                <article class="article-card">
-                  <div class="article-content">
-                    <div class="article-meta">
-                      <time
-                        class="article-date"
-                        datetime={article.data.publishDate.toISOString()}
-                      >
-                        {article.data.publishDate.toLocaleDateString('pt-BR', {
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric',
-                        })}
-                      </time>
-                      {article.data.tags && article.data.tags.length > 0 && (
-                        <div class="article-tags">
-                          {article.data.tags.map((tag) => (
-                            <span class="tag">{tag}</span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+        {
+          allTags.length > 0 && (
+            <div class="filter-bar" role="region" aria-label="Filtrar notas por tema">
+              <button
+                type="button"
+                class="filter-pill active"
+                data-tag="__all__"
+                aria-pressed="true"
+              >
+                Todas <span class="pill-count">{enriched.length}</span>
+              </button>
+              {allTags.map(({ tag, count }) => (
+                <button
+                  type="button"
+                  class="filter-pill"
+                  data-tag={tag}
+                  aria-pressed="false"
+                >
+                  {tag} <span class="pill-count">{count}</span>
+                </button>
+              ))}
+            </div>
+          )
+        }
 
-                    <h2 class="article-title">
-                      <a
-                        href={`/adrift-notes/${article.slug}`}
-                        class="article-link"
-                      >
-                        {article.data.title}
-                      </a>
-                    </h2>
-
-                    <p class="article-description">
-                      {article.data.description}
-                    </p>
-
-                    <a href={`/adrift-notes/${article.slug}`} class="read-more">
-                      Ler nota →
-                    </a>
-                  </div>
-                </article>
-              ))
-            }
-          </div>
-
+        <div class="articles-grid" id="articles-grid">
           {
-            articles.length === 0 && (
-              <div class="no-articles">
-                <p>No articles published yet. Check back soon!</p>
-              </div>
-            )
+            enriched.map(({ article, readingTime, hasAudio }) => (
+              <article
+                class="article-card"
+                data-tags={(article.data.tags ?? []).join(',')}
+              >
+                <div class="article-meta">
+                  <time
+                    class="article-date"
+                    datetime={article.data.publishDate.toISOString()}
+                  >
+                    {article.data.publishDate.toLocaleDateString('pt-BR', {
+                      year: 'numeric',
+                      month: 'short',
+                      day: 'numeric',
+                    })}
+                  </time>
+                  <span class="meta-dot" aria-hidden="true">·</span>
+                  <span class="meta-read">{readingTime} min</span>
+                  {hasAudio && (
+                    <span class="audio-badge" title="Versão em áudio disponível">
+                      Áudio
+                    </span>
+                  )}
+                </div>
+
+                <h2 class="article-title">
+                  <a href={`/adrift-notes/${article.slug}/`} class="article-link">
+                    {article.data.title}
+                  </a>
+                </h2>
+
+                <p class="article-description">{article.data.description}</p>
+
+                <div class="card-footer">
+                  {article.data.tags && article.data.tags.length > 0 && (
+                    <div class="article-tags">
+                      {article.data.tags.slice(0, 4).map((tag) => (
+                        <button
+                          type="button"
+                          class="tag"
+                          data-pick-tag={tag}
+                        >
+                          {tag}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <a href={`/adrift-notes/${article.slug}/`} class="read-more">
+                    Ler nota →
+                  </a>
+                </div>
+              </article>
+            ))
           }
         </div>
-      </section>
+
+        <div id="empty-filter" class="no-articles" hidden>
+          <p>Nenhuma nota encontrada com esse filtro.</p>
+          <button type="button" class="reset-btn" id="reset-filter">
+            Mostrar todas as notas
+          </button>
+        </div>
+
+        {
+          enriched.length === 0 && (
+            <div class="no-articles">
+              <p>Nenhuma nota publicada ainda. Volte em breve.</p>
+            </div>
+          )
+        }
+      </div>
     </main>
 
     <MobileNav />
-  </body><style>
-    .adrift-notes {
-      padding: 5rem 0;
-      background: var(--bg-secondary);
-      min-height: 100vh;
-    }
 
-    .container {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 0 2rem;
-    }
+    <script>
+      ;(function () {
+        const pills = Array.from(
+          document.querySelectorAll<HTMLButtonElement>('.filter-pill')
+        )
+        const cards = Array.from(
+          document.querySelectorAll<HTMLElement>('.article-card')
+        )
+        const emptyEl = document.getElementById('empty-filter')
+        const resetBtn = document.getElementById('reset-filter')
 
-    .section-header {
-      text-align: center;
-      margin-bottom: 4rem;
-    }
+        function applyTag(tag: string, updateUrl = true) {
+          const normalized = tag || '__all__'
+          let visible = 0
 
-    .section-title {
-      font-size: 3rem;
-      font-weight: 700;
-      color: var(--text-primary);
-      margin-bottom: 1rem;
-      line-height: 1.2;
-    }
+          for (const pill of pills) {
+            const active = pill.dataset.tag === normalized
+            pill.classList.toggle('active', active)
+            pill.setAttribute('aria-pressed', active ? 'true' : 'false')
+          }
 
-    .section-description {
-      font-size: 1.2rem;
-      color: var(--text-secondary);
-      max-width: 600px;
-      margin: 0 auto;
-      line-height: 1.6;
+          for (const card of cards) {
+            const tags = (card.dataset.tags || '')
+              .split(',')
+              .map((t) => t.trim())
+              .filter(Boolean)
+            const match = normalized === '__all__' || tags.includes(normalized)
+            card.hidden = !match
+            if (match) visible++
+          }
+
+          if (emptyEl) emptyEl.hidden = visible > 0
+
+          if (updateUrl) {
+            const url = new URL(window.location.href)
+            if (normalized === '__all__') {
+              url.searchParams.delete('tag')
+            } else {
+              url.searchParams.set('tag', normalized)
+            }
+            window.history.replaceState({}, '', url.toString())
+          }
+        }
+
+        for (const pill of pills) {
+          pill.addEventListener('click', () => {
+            applyTag(pill.dataset.tag || '__all__')
+          })
+        }
+
+        document.addEventListener('click', (event) => {
+          const target = event.target as HTMLElement | null
+          const btn = target?.closest<HTMLButtonElement>('[data-pick-tag]')
+          if (btn?.dataset.pickTag) {
+            applyTag(btn.dataset.pickTag)
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }
+        })
+
+        resetBtn?.addEventListener('click', () => applyTag('__all__'))
+
+        const initialTag = new URLSearchParams(window.location.search).get('tag')
+        if (initialTag) {
+          applyTag(initialTag, false)
+        }
+      })()
+    </script>
+  </body>
+</html>
+
+<style>
+  .notes-page {
+    padding: 5.5rem 0 6rem;
+    background: var(--bg-primary);
+    min-height: 100vh;
+  }
+
+  .container {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+  }
+
+  .page-header {
+    max-width: 44rem;
+    margin-bottom: 2.25rem;
+  }
+
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent-ink);
+  }
+
+  .rss-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-decoration: none;
+    padding: 0.35rem 0.7rem;
+    border-radius: 999px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .rss-link:hover {
+    border-color: var(--text-accent);
+    color: var(--text-accent);
+  }
+
+  .page-title {
+    font-size: clamp(2rem, 4.5vw, 2.85rem);
+    font-weight: 800;
+    color: var(--text-primary);
+    margin: 0 0 0.75rem;
+    line-height: 1.1;
+  }
+
+  .page-description {
+    font-size: 1.06rem;
+    color: var(--text-secondary);
+    margin: 0;
+    line-height: 1.65;
+  }
+
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 2rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.8rem;
+    border-radius: 999px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .filter-pill:hover {
+    border-color: var(--text-accent);
+    color: var(--text-primary);
+  }
+
+  .filter-pill.active {
+    background: var(--text-accent);
+    border-color: var(--text-accent);
+    color: #ffffff;
+  }
+
+  .pill-count {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    opacity: 0.78;
+  }
+
+  .articles-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.35rem;
+  }
+
+  .article-card {
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    box-shadow: 0 2px 10px var(--shadow-color);
+    transition:
+      border-color 0.15s ease,
+      transform 0.15s ease;
+  }
+
+  .article-card:hover {
+    border-color: var(--text-accent);
+    transform: translateY(-2px);
+  }
+
+  .article-card[hidden] {
+    display: none;
+  }
+
+  .article-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+  }
+
+  .article-date {
+    text-transform: capitalize;
+  }
+
+  .audio-badge {
+    margin-left: auto;
+    padding: 0.16rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+
+  .article-title {
+    font-size: 1.28rem;
+    font-weight: 700;
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  .article-link {
+    color: var(--text-primary);
+    text-decoration: none;
+  }
+
+  .article-link:hover {
+    color: var(--text-accent);
+  }
+
+  .article-description {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.94rem;
+    line-height: 1.6;
+    flex: 1;
+  }
+
+  .card-footer {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-color);
+    flex-wrap: wrap;
+  }
+
+  .article-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .tag {
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 500;
+    border: 1px solid var(--border-color);
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .tag:hover {
+    border-color: var(--text-accent);
+    color: var(--text-accent);
+  }
+
+  .read-more {
+    color: var(--text-accent);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.88rem;
+    white-space: nowrap;
+  }
+
+  .read-more:hover {
+    color: var(--accent-ink);
+  }
+
+  .no-articles {
+    text-align: center;
+    padding: 3.5rem 1.5rem;
+    color: var(--text-secondary);
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+  }
+
+  .reset-btn {
+    margin-top: 1rem;
+    padding: 0.6rem 1.1rem;
+    border-radius: 9px;
+    border: none;
+    background: var(--text-accent);
+    color: #ffffff;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  @media (max-width: 768px) {
+    .notes-page {
+      padding: 4.75rem 0 6.5rem;
     }
 
     .articles-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-      gap: 2rem;
+      grid-template-columns: 1fr;
     }
-
-    .article-card {
-      background: var(--bg-primary);
-      border-radius: 12px;
-      overflow: hidden;
-      box-shadow: 0 4px 6px var(--shadow-color);
-      transition:
-        transform 0.3s ease,
-        box-shadow 0.3s ease;
-    }
-
-    .article-card:hover {
-      transform: translateY(-5px);
-      box-shadow: 0 8px 25px var(--shadow-color);
-    }
-
-    .article-content {
-      padding: 2rem;
-    }
-
-    .article-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 1rem;
-      flex-wrap: wrap;
-      gap: 1rem;
-    }
-
-    .article-date {
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-      font-weight: 500;
-    }
-
-    .article-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-
-    .tag {
-      background: var(--bg-tertiary);
-      color: var(--text-secondary);
-      padding: 0.25rem 0.75rem;
-      border-radius: 12px;
-      font-size: 0.75rem;
-      font-weight: 500;
-      border: 1px solid var(--border-color);
-    }
-
-    .article-title {
-      font-size: 1.5rem;
-      font-weight: 600;
-      margin-bottom: 1rem;
-      line-height: 1.3;
-    }
-
-    .article-link {
-      color: var(--text-primary);
-      text-decoration: none;
-      transition: color 0.2s ease;
-    }
-
-    .article-link:hover {
-      color: var(--text-accent);
-    }
-
-    .article-description {
-      color: var(--text-secondary);
-      line-height: 1.6;
-      margin-bottom: 1.5rem;
-    }
-
-    .read-more {
-      display: inline-flex;
-      align-items: center;
-      color: var(--text-accent);
-      text-decoration: none;
-      font-weight: 500;
-      font-size: 0.9rem;
-      transition: color 0.2s ease;
-    }
-
-    .read-more:hover {
-      color: var(--accent-ink);
-    }
-
-    .no-articles {
-      text-align: center;
-      padding: 4rem 2rem;
-      color: var(--text-secondary);
-    }
-
-    .no-articles p {
-      font-size: 1.1rem;
-    }
-
-    @media (max-width: 768px) {
-      .section-title {
-        font-size: 2.5rem;
-      }
-
-      .section-description {
-        font-size: 1.1rem;
-      }
-
-      .articles-grid {
-        grid-template-columns: 1fr;
-        gap: 1.5rem;
-      }
-
-      .article-content {
-        padding: 1.5rem;
-      }
-
-      .article-title {
-        font-size: 1.3rem;
-      }
-
-      .article-meta {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 0.5rem;
-      }
-    }
-  </style>
-</html>
+  }
+</style>
