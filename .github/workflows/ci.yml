@@ -4,11 +4,12 @@ on:
   pull_request:
     branches:
       - main
+      - staging
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build
+    name: Build & Checks
     runs-on: ubuntu-latest
 
     steps:
@@ -26,8 +27,21 @@ jobs:
           node-version: '20'
           cache: 'pnpm'
 
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache-dependency-path: signaling/go.sum
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --config.strict-dep-builds=false
+
+      - name: Go tests
+        working-directory: signaling
+        run: go test -race -count=1 ./...
+
+      - name: Astro typecheck
+        run: pnpm astro check
 
       # Fails the PR before merge if the site stops building.
       - name: Build
