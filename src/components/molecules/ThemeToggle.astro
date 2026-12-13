@@ -2,37 +2,40 @@
 // src/components/molecules/ThemeToggle.astro
 ---
 
-<button class="theme-toggle" id="theme-toggle" aria-label="Toggle theme">
-  <span class="sun-icon">☀️</span>
-  <span class="moon-icon">🌙</span>
+<button class="theme-toggle" id="theme-toggle" aria-label="Alternar tema claro/escuro" title="Alternar tema">
+  <span class="sun-icon" aria-hidden="true">☀️</span>
+  <span class="moon-icon" aria-hidden="true">🌙</span>
 </button>
 
 <style>
   .theme-toggle {
-    background: none;
-    border: 2px solid oklch(65% 0.2 45);
-    border-radius: 50%;
-    width: 40px;
-    height: 40px;
+    background: var(--surface, var(--bg-secondary));
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    width: 36px;
+    height: 36px;
     cursor: pointer;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.3s ease;
+    transition:
+      border-color 0.18s ease,
+      background-color 0.18s ease;
     position: relative;
     overflow: hidden;
   }
 
   .theme-toggle:hover {
-    background: oklch(65% 0.2 45);
-    transform: scale(1.05);
+    border-color: var(--text-accent);
+    background: var(--accent-soft, var(--bg-tertiary));
   }
 
   .sun-icon,
   .moon-icon {
     position: absolute;
-    transition: all 0.3s ease;
-    font-size: 1.2rem;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    font-size: 0.95rem;
+    line-height: 1;
   }
 
   .sun-icon {
@@ -42,25 +45,17 @@
 
   .moon-icon {
     opacity: 0;
-    transform: rotate(180deg);
+    transform: rotate(90deg);
   }
 
   .theme-toggle.dark .sun-icon {
     opacity: 0;
-    transform: rotate(-180deg);
+    transform: rotate(-90deg);
   }
 
   .theme-toggle.dark .moon-icon {
     opacity: 1;
     transform: rotate(0deg);
-  }
-
-  .theme-toggle.dark {
-    border-color: oklch(75% 0.2 45);
-  }
-
-  .theme-toggle.dark:hover {
-    background: oklch(75% 0.2 45);
   }
 </style>
 

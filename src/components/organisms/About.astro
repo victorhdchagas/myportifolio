@@ -1,6 +1,5 @@
 ---
 // src/components/organisms/About.astro
-import Card from '../atoms/Card.astro'
 import { db, PersonalInfo } from 'astro:db'
 
 export interface Props {
@@ -9,72 +8,37 @@ export interface Props {
 
 const { id } = Astro.props
 
-// Query personal info from database
 const personalInfo = await db.select().from(PersonalInfo).limit(1)
 const data = personalInfo[0]
 
-const title = data?.aboutTitle || 'About Me'
+const title = data?.aboutTitle || 'Como eu trabalho'
 const bio =
   data?.aboutBio ||
-  'Com mais de 13 anos de experiência em desenvolvimento de tecnologias, tenho expertise em diversas linguagens de programação, incluindo Java, C#, VB.Net, Delphi e Node.js. Atuei em projetos utilizando metodologias ágeis como SCRUM, utilizando os princípios SOLID de desenvolvimento de software.'
+  'Prefiro software simples que entra no ar e resolve o problema de verdade, sem camadas desnecessárias nem dependência de serviço caro. Trabalho de ponta a ponta — da ideia e interface ao backend, banco de dados e infraestrutura rodando no ar.'
 const skills = Array.isArray(data?.aboutSkills)
-  ? data.aboutSkills
-  : [
-      'Java',
-      'C#',
-      'VB.Net',
-      'Delphi',
-      'Node.js',
-      'React',
-      'Vue.js',
-      'Angular',
-      'NestJS',
-      'PostgreSQL',
-      'MySQL',
-      'SQL Server',
-      'Docker',
-      'GitHub Actions',
-      'Kubernetes',
-    ]
-const experience = data?.aboutExperience || '13+ years'
+  ? (data.aboutSkills as string[])
+  : ['Go', 'TypeScript', 'Astro', 'React', 'PostgreSQL', 'SQLite', 'Docker', 'Linux']
 ---
 
 <section class="about" id={id}>
   <div class="container">
-    <div class="about-header">
-      <h2 class="section-title">{title}</h2>
-      <div class="title-decoration">
-        <div class="decoration-line"></div>
-        <div class="decoration-dot"></div>
-        <div class="decoration-line"></div>
-      </div>
-    </div>
-
-    <div class="about-content">
-      <div class="about-main">
-        <Card shadow="outset" class="bio-card">
-          <div class="bio-header">
-            <div class="bio-icon">🛠️</div>
-            <h3>Do problema ao produto no ar</h3>
-          </div>
-          <p class="about-bio">{bio}</p>
-        </Card>
+    <div class="about-grid">
+      <div class="about-left">
+        <span class="section-eyebrow">Sobre</span>
+        <h2 class="section-title">{title}</h2>
+        <p class="about-bio">{bio}</p>
       </div>
 
-      <div class="skills-section">
-        <Card shadow="outset" class="skills-card">
-          <div class="skills-header">
-            <div class="skills-icon">⚙️</div>
-            <h3>Ferramentas do dia a dia</h3>
-          </div>
+      <div class="about-right">
+        <div class="tools-card">
+          <h3>Ferramentas do dia a dia</h3>
+          <p class="tools-hint">
+            Escolho a stack mais enxuta que entrega rápido e custa pouco manter.
+          </p>
           <div class="skills-grid">
-            {
-              skills.map((skill: string) => (
-                <span class="skill-tag">{skill}</span>
-              ))
-            }
+            {skills.map((skill) => <span class="skill-chip">{skill}</span>)}
           </div>
-        </Card>
+        </div>
       </div>
     </div>
   </div>
@@ -82,241 +46,92 @@ const experience = data?.aboutExperience || '13+ years'
 
 <style>
   .about {
-    padding: 5rem 0;
-    background: var(--bg-tertiary);
-    scroll-margin-top: 70px;
+    padding: 5rem 1.5rem;
+    background: var(--bg-primary);
+    border-bottom: 1px solid var(--border-color);
+    scroll-margin-top: 64px;
   }
 
   .container {
-    max-width: 1200px;
+    max-width: 1080px;
     margin: 0 auto;
-    padding: 0 2rem;
   }
 
-  .about-header {
-    text-align: center;
-    margin-bottom: 4rem;
+  .about-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 3rem;
+    align-items: start;
+  }
+
+  .section-eyebrow {
+    display: inline-block;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-accent);
+    margin-bottom: 0.5rem;
   }
 
   .section-title {
-    font-size: 2.5rem;
-    font-weight: 700;
+    font-size: clamp(1.75rem, 3.5vw, 2.35rem);
     color: var(--text-primary);
-    margin-bottom: 1.5rem;
-  }
-
-  .title-decoration {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 1rem;
-  }
-
-  .decoration-line {
-    height: 2px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      var(--text-accent),
-      transparent
-    );
-    flex: 1;
-    max-width: 100px;
-  }
-
-  .decoration-dot {
-    width: 8px;
-    height: 8px;
-    background: var(--text-accent);
-    border-radius: 50%;
-  }
-
-  .about-content {
-    display: grid;
-    gap: 3rem;
-  }
-
-  .about-main {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 2rem;
-    margin-bottom: 3rem;
-  }
-
-  .bio-card {
-    grid-column: 1 / -1;
-  }
-
-  .bio-header {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
-  }
-
-  .bio-icon {
-    font-size: 2rem;
-  }
-
-  .bio-header h3 {
-    font-size: 1.5rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0;
+    margin: 0 0 1rem;
+    line-height: 1.15;
   }
 
   .about-bio {
-    font-size: 1.1rem;
+    font-size: 1.05rem;
     line-height: 1.7;
     color: var(--text-secondary);
-    margin-bottom: 2rem;
-  }
-
-  .experience-highlight {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: 1.5rem;
-    background: linear-gradient(
-      135deg,
-      oklch(65% 0.2 45 / 0.1) 0%,
-      oklch(75% 0.2 45 / 0.1) 100%
-    );
-    border-radius: 12px;
-    border: 1px solid var(--border-color);
-  }
-
-  .experience-number {
-    font-size: 2rem;
-    font-weight: 700;
-    color: var(--text-accent);
-  }
-
-  .experience-label {
-    font-size: 1rem;
-    color: var(--text-secondary);
-    font-weight: 500;
-  }
-
-  .stats-card h3 {
-    font-size: 1.5rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin-bottom: 1.5rem;
-  }
-
-  .stats-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1.5rem;
-  }
-
-  .stat-item {
-    text-align: center;
-    padding: 1rem;
-    background: var(--bg-tertiary);
-    border-radius: 8px;
-    border: 1px solid var(--border-color);
-  }
-
-  .stat-number {
-    font-size: 2rem;
-    font-weight: 700;
-    color: var(--text-accent);
-    display: block;
-  }
-
-  .stat-label {
-    font-size: 0.9rem;
-    color: var(--text-secondary);
-    font-weight: 500;
-    margin-top: 0.5rem;
-  }
-
-  .skills-section {
-    margin-top: 2rem;
-  }
-
-  .skills-card {
-    width: 100%;
-  }
-
-  .skills-header {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
-  }
-
-  .skills-icon {
-    font-size: 2rem;
-  }
-
-  .skills-header h3 {
-    font-size: 1.5rem;
-    font-weight: 600;
-    color: var(--text-primary);
     margin: 0;
   }
 
+  .tools-card {
+    background: var(--surface, var(--bg-secondary));
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 1.65rem;
+  }
+
+  .tools-card h3 {
+    margin: 0 0 0.35rem;
+    font-size: 1.08rem;
+    color: var(--text-primary);
+  }
+
+  .tools-hint {
+    margin: 0 0 1.15rem;
+    font-size: 0.86rem;
+    color: var(--text-muted, var(--text-secondary));
+  }
+
   .skills-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 
-  .skill-tag {
-    background: linear-gradient(
-      135deg,
-      oklch(65% 0.2 45) 0%,
-      oklch(75% 0.2 45) 100%
-    );
-    color: white;
-    padding: 0.75rem 1rem;
-    border-radius: 25px;
-    text-align: center;
+  .skill-chip {
+    padding: 0.4rem 0.75rem;
+    border-radius: 8px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font-size: 0.84rem;
     font-weight: 500;
-    font-size: 0.9rem;
-    box-shadow: 0 2px 4px oklch(65% 0.2 45 / 0.2);
-    transition: transform 0.2s ease;
   }
 
-  .skill-tag:hover {
-    transform: translateY(-2px);
-  }
+  @media (max-width: 820px) {
+    .about {
+      padding: 3.5rem 1rem;
+    }
 
-  @media (max-width: 768px) {
-    .about-main {
+    .about-grid {
       grid-template-columns: 1fr;
-    }
-
-    .bio-card {
-      grid-column: 1;
-    }
-
-    .section-title {
-      font-size: 2rem;
-    }
-
-    .experience-highlight {
-      flex-direction: column;
-      text-align: center;
-    }
-
-    .stats-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .skills-grid {
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    }
-
-    .title-decoration {
-      gap: 0.5rem;
-    }
-
-    .decoration-line {
-      max-width: 50px;
+      gap: 1.75rem;
     }
   }
 </style>

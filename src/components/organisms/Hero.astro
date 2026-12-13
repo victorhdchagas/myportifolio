@@ -8,105 +8,138 @@ export interface Props {
 
 const { id } = Astro.props
 
-// Query personal info from database
 const personalInfo = await db.select().from(PersonalInfo).limit(1)
 const data = personalInfo[0]
 
 const title = data?.heroTitle || 'Victor Hugo'
 const subtitle =
   data?.heroSubtitle ||
-  'Fullstack Developer with 13+ years of experience in Java, C#, Node.js, and modern web technologies'
-const ctaText = data?.heroCtaText || 'View My Work'
+  'Construo produtos digitais, catálogos e sistemas sob medida — enxutos, rápidos e feitos para resolver problema real.'
+const ctaText = data?.heroCtaText || 'Ver o que eu construo'
 ---
 
 <section class="hero" id={id}>
-  <div class="hero-content">
+  <div class="hero-container">
+    <div class="hero-kicker">
+      <span class="kicker-dot" aria-hidden="true"></span>
+      <span>Engenharia de Software · Produtos &amp; Soluções Digitais</span>
+    </div>
     <h1 class="hero-title">{title}</h1>
     <p class="hero-subtitle">{subtitle}</p>
-    <button class="hero-cta" id="hero-cta">
-      {ctaText}
-    </button>
+    <div class="hero-actions">
+      <a href="#projects" class="btn-primary" id="hero-cta">
+        {ctaText} →
+      </a>
+      <a href="#contact" class="btn-secondary">Falar comigo</a>
+    </div>
   </div>
 </section>
 
 <style>
   .hero {
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--text-primary);
-    text-align: center;
-    padding: 2rem;
-    scroll-margin-top: 70px;
+    padding: 8.5rem 1.5rem 5.5rem;
+    scroll-margin-top: 64px;
+    border-bottom: 1px solid var(--border-color);
   }
 
-  .hero-content {
-    max-width: 800px;
+  .hero-container {
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+
+  .hero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    background: var(--accent-soft, var(--bg-secondary));
+    color: var(--accent-ink, var(--text-accent));
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 0.78rem;
+    font-weight: 600;
+    margin-bottom: 1.5rem;
+  }
+
+  .kicker-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--text-accent);
+    flex-shrink: 0;
   }
 
   .hero-title {
-    font-size: 3.5rem;
-    font-weight: bold;
-    margin-bottom: 1rem;
-    line-height: 1.2;
+    font-size: clamp(2.5rem, 6vw, 4.25rem);
+    font-weight: 800;
+    line-height: 1.06;
+    letter-spacing: -0.035em;
+    color: var(--text-primary);
+    margin: 0 0 1.25rem;
+    max-width: 16ch;
   }
 
   .hero-subtitle {
-    font-size: 1.25rem;
-    margin-bottom: 2rem;
-    opacity: 0.9;
+    font-size: clamp(1.05rem, 2.2vw, 1.3rem);
     line-height: 1.6;
+    color: var(--text-secondary);
+    max-width: 54ch;
+    margin: 0 0 2.25rem;
   }
 
-  .hero-cta {
-    background: var(--bg-primary);
-    color: oklch(65% 0.2 45);
-    border: none;
-    padding: 1rem 2rem;
-    font-size: 1.1rem;
+  .hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.8rem 1.4rem;
+    border-radius: 10px;
+    font-size: 0.95rem;
     font-weight: 600;
-    border-radius: 50px;
-    cursor: pointer;
-    transition: transform 0.2s ease;
+    text-decoration: none;
+    transition:
+      background-color 0.16s ease,
+      border-color 0.16s ease,
+      color 0.16s ease,
+      transform 0.16s ease;
   }
 
-  .hero-cta:hover {
-    transform: translateY(-2px);
-    background: oklch(95% 0.05 45);
+  .btn-primary {
+    background: var(--text-accent);
+    color: #ffffff;
+    border: 1px solid var(--text-accent);
   }
 
-  [data-theme='dark'] .hero-cta {
-    background: var(--bg-tertiary);
-
-    color: oklch(75% 0.2 45);
+  .btn-primary:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
   }
 
-  [data-theme='dark'] .hero-cta:hover {
-    background: oklch(20% 0 0);
+  .btn-secondary {
+    background: var(--surface, var(--bg-secondary));
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--text-accent);
+    color: var(--text-accent);
   }
 
   @media (max-width: 768px) {
-    .hero-title {
-      font-size: 2.5rem;
+    .hero {
+      padding: 6.5rem 1rem 3.5rem;
     }
 
-    .hero-subtitle {
-      font-size: 1.1rem;
+    .hero-actions a {
+      width: 100%;
     }
   }
 </style>
-
-<script>
-  // Handle CTA button click
-  const ctaButton = document.getElementById('hero-cta')
-  if (ctaButton) {
-    ctaButton.addEventListener('click', () => {
-      // Scroll to projects section
-      const projectsSection = document.getElementById('projects')
-      if (projectsSection) {
-        projectsSection.scrollIntoView({ behavior: 'smooth' })
-      }
-    })
-  }
-</script>

@@ -1,233 +1,450 @@
 ---
 // src/components/organisms/Projects.astro
 import { db, Projects as ProjectsTable } from 'astro:db'
-import { Image } from 'astro:assets'
 
 export interface Project {
   id: string
+  slug: string
   title: string
   description: string
   image?: string
   technologies: string[]
   githubUrl?: string
   liveUrl?: string
+  featured: boolean
 }
 
 export interface Props {
   id?: string
-  title?: string
 }
 
 const { id } = Astro.props
 
-// Query projects from database (most recent first)
 const dbProjects = (await db.select().from(ProjectsTable)).sort(
-  (a, b) => b.id - a.id,
+  (a, b) => b.id - a.id
 )
-const projects: Project[] = dbProjects.map((project: any) => ({
-  id: project.id.toString(),
-  title: project.title,
-  description: project.smallDescription,
-  technologies: project.tags as string[],
-  githubUrl: project.link?.includes('github.com') ? project.link : undefined,
-  liveUrl:
-    project.link && !project.link.includes('github.com')
-      ? project.link
-      : undefined,
-  image:
-    project.images.length > 0
-      ? `/${project.title.toLowerCase().replace(/\s+/g, '-')}/${project.images[0]}`
-      : '/product_placeholder.jpg', // Use screenshot1.png as main image
-}))
 
-const title = 'Projetos'
+const projects: Project[] = dbProjects.map((project: any) => {
+  const slug = project.title.toLowerCase().replace(/\s+/g, '-')
+  const hasImg = Array.isArray(project.images) && project.images.length > 0
+  return {
+    id: project.id.toString(),
+    slug,
+    title: project.title,
+    description: project.smallDescription,
+    technologies: Array.isArray(project.tags) ? (project.tags as string[]) : [],
+    githubUrl: project.link?.includes('github.com') ? project.link : undefined,
+    liveUrl:
+      project.link && !project.link.includes('github.com')
+        ? project.link
+        : undefined,
+    image: hasImg ? `/${slug}/${project.images[0]}` : undefined,
+    featured: slug === 'publiquei',
+  }
+})
+
+const featured = projects.filter((p) => p.featured)
+const others = projects.filter((p) => !p.featured)
 ---
 
 <section class="projects" id={id}>
   <div class="container">
-    <h2 class="section-title">{title}</h2>
-    <div class="projects-grid">
-      {
-        projects.map((project) => (
-          <div class="project-card">
-            {project.image && (
+    <div class="section-head">
+      <span class="section-eyebrow">Projetos</span>
+      <h2 class="section-title">Em destaque</h2>
+      <p class="section-sub">
+        Produtos em produção e trabalhos que mostram como eu construo software.
+      </p>
+    </div>
+
+    {
+      featured.map((project) => (
+        <article class="featured-card">
+          {project.image && (
+            <div class="featured-media">
               <img
                 src={project.image}
-                alt={project.title}
-                class="project-image"
+                alt={`Tela do projeto ${project.title}`}
                 loading="lazy"
                 decoding="async"
               />
-            )}
-            <div class="project-content">
-              <h3 class="project-title">{project.title}</h3>
-              <p class="project-description">{project.description}</p>
-              <div class="project-tech">
-                {project.technologies.map((tech) => (
-                  <span class="tech-tag">{tech}</span>
-                ))}
-              </div>
-              <div class="project-links">
+            </div>
+          )}
+          <div class="featured-body">
+            <div class="featured-meta">
+              <span class="status-badge">Em produção</span>
+              {project.liveUrl && (
+                <span class="mono-url">
+                  {project.liveUrl.replace(/^https?:\/\//, '')}
+                </span>
+              )}
+            </div>
+            <h3>{project.title}</h3>
+            <p class="project-desc">{project.description}</p>
+            <div class="tech-list">
+              {project.technologies.slice(0, 6).map((tech) => (
+                <span class="tech-chip">{tech}</span>
+              ))}
+            </div>
+            <div class="card-actions">
+              {project.liveUrl && (
                 <a
-                  href={`/projects/${project.title.toLowerCase().replace(/\s+/g, '-')}`}
-                  class="project-link primary"
+                  href={project.liveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="action-primary"
                 >
-                  View Details
+                  Acessar projeto ↗
                 </a>
-                {project.githubUrl && (
-                  <a
-                    href={project.githubUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="project-link"
-                  >
-                    GitHub
-                  </a>
-                )}
-              </div>
+              )}
+              <a href={`/projects/${project.slug}`} class="action-secondary">
+                Ver detalhes →
+              </a>
             </div>
           </div>
-        ))
-      }
-    </div>
+        </article>
+      ))
+    }
+
+    {
+      others.length > 0 && (
+        <div class="others-block">
+          <div class="others-head">
+            <h3>Outros trabalhos</h3>
+            <span>Histórico de projetos anteriores e experimentos técnicos</span>
+          </div>
+          <div class="projects-grid">
+            {others.map((project) => (
+              <article class="project-card">
+                {project.image && (
+                  <div class="card-media">
+                    <img
+                      src={project.image}
+                      alt={`Tela do projeto ${project.title}`}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                )}
+                <div class="card-body">
+                  <h4>{project.title}</h4>
+                  <p class="project-desc">{project.description}</p>
+                  <div class="tech-list">
+                    {project.technologies.slice(0, 4).map((tech) => (
+                      <span class="tech-chip">{tech}</span>
+                    ))}
+                  </div>
+                  <div class="card-actions">
+                    <a
+                      href={`/projects/${project.slug}`}
+                      class="action-link"
+                    >
+                      Ver detalhes →
+                    </a>
+                    {project.liveUrl && (
+                      <a
+                        href={project.liveUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="action-link muted"
+                      >
+                        Abrir ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      )
+    }
   </div>
 </section>
 
 <style>
   .projects {
-    padding: 5rem 0;
+    padding: 5rem 1.5rem;
     background: var(--bg-secondary);
-    scroll-margin-top: 70px;
+    border-bottom: 1px solid var(--border-color);
+    scroll-margin-top: 64px;
   }
 
   .container {
-    max-width: 1200px;
+    max-width: 1080px;
     margin: 0 auto;
-    padding: 0 2rem;
+  }
+
+  .section-head {
+    margin-bottom: 2.25rem;
+  }
+
+  .section-eyebrow {
+    display: inline-block;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-accent);
+    margin-bottom: 0.5rem;
   }
 
   .section-title {
-    font-size: 2.5rem;
-    text-align: center;
-    margin-bottom: 3rem;
+    font-size: clamp(1.75rem, 3.5vw, 2.35rem);
     color: var(--text-primary);
+    margin: 0 0 0.5rem;
+    line-height: 1.15;
+  }
+
+  .section-sub {
+    color: var(--text-secondary);
+    font-size: 1rem;
+    margin: 0;
+    max-width: 56ch;
+  }
+
+  /* Destaque principal (2 colunas no desktop) */
+  .featured-card {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    background: var(--surface, var(--bg-primary));
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px var(--shadow-color);
+  }
+
+  .featured-media {
+    background: var(--bg-tertiary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 280px;
+    overflow: hidden;
+  }
+
+  .featured-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .featured-body {
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .featured-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .status-badge {
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background: var(--accent-soft, var(--bg-secondary));
+    color: var(--accent-ink, var(--text-accent));
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .mono-url {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 0.8rem;
+    color: var(--text-muted, var(--text-secondary));
+  }
+
+  .featured-body h3 {
+    margin: 0;
+    font-size: 1.65rem;
+    color: var(--text-primary);
+  }
+
+  .project-desc {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.94rem;
+    line-height: 1.6;
+  }
+
+  .tech-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .tech-chip {
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font-size: 0.76rem;
+    font-weight: 500;
+  }
+
+  .card-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+    margin-top: auto;
+    padding-top: 0.5rem;
+  }
+
+  .action-primary,
+  .action-secondary {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.6rem 1.1rem;
+    border-radius: 9px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.16s ease;
+  }
+
+  .action-primary {
+    background: var(--text-accent);
+    color: #ffffff;
+  }
+
+  .action-primary:hover {
+    filter: brightness(1.06);
+  }
+
+  .action-secondary {
+    background: transparent;
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+  }
+
+  .action-secondary:hover {
+    border-color: var(--text-accent);
+    color: var(--text-accent);
+  }
+
+  /* Outros projetos (histórico mais discreto) */
+  .others-block {
+    margin-top: 3.5rem;
+  }
+
+  .others-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+  }
+
+  .others-head h3 {
+    margin: 0;
+    font-size: 1.15rem;
+    color: var(--text-primary);
+  }
+
+  .others-head span {
+    font-size: 0.85rem;
+    color: var(--text-muted, var(--text-secondary));
   }
 
   .projects-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-    gap: 2rem;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.25rem;
   }
 
   .project-card {
-    background: var(--bg-primary);
-    border-radius: 12px;
+    background: var(--surface, var(--bg-primary));
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
     overflow: hidden;
-    box-shadow: 0 4px 6px var(--shadow-color);
     display: flex;
     flex-direction: column;
-    transition:
-      transform 0.3s ease,
-      box-shadow 0.3s ease;
+    transition: border-color 0.18s ease;
   }
 
   .project-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 8px 25px var(--shadow-color);
+    border-color: var(--text-accent);
   }
 
-  .project-image {
+  .card-media {
+    height: 148px;
+    background: var(--bg-tertiary);
+    overflow: hidden;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .card-media img {
     width: 100%;
-    height: 200px;
-    object-fit: contain;
-    background-color: black;
-    transition: opacity 0.3s ease;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
 
-  .project-image[loading='lazy']:not([data-loaded]):not(
-      [src*='product_placeholder']
-    ) {
-    opacity: 0;
-    filter: blur(10px);
-    transform: scale(1.1);
-  }
-
-  .project-image[data-loaded] {
-    opacity: 1;
-    filter: none;
-    transform: none;
-  }
-
-  .project-content {
-    padding: 1.5rem;
+  .card-body {
+    padding: 1.25rem;
     display: flex;
     flex-direction: column;
-    flex-grow: 1;
+    gap: 0.75rem;
+    flex: 1;
   }
 
-  .project-title {
-    font-size: 1.5rem;
-    margin-bottom: 0.5rem;
+  .card-body h4 {
+    margin: 0;
+    font-family: var(--font-display, system-ui, sans-serif);
+    font-size: 1.08rem;
     color: var(--text-primary);
   }
 
-  .project-description {
-    color: var(--text-secondary);
-    margin-bottom: 1rem;
-    line-height: 1.6;
-    flex-grow: 3;
+  .card-body .project-desc {
+    font-size: 0.88rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
-  .project-tech {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 1.5rem;
-  }
-
-  .tech-tag {
-    color: var(--text-secondary);
-    padding: 0.15rem 0.65rem;
-    border-radius: 6px 0 2px 2px;
-    font-size: 0.65rem;
-    font-weight: 500;
-    box-shadow: inset 0 3px 4px var(--shadow-color);
-    border: 1px solid var(--border-color);
-    text-transform: lowercase;
-  }
-
-  .project-links {
-    display: flex;
-    gap: 1rem;
-  }
-
-  .project-link {
-    padding: 0.5rem 1rem;
-    border: 2px solid oklch(65% 0.2 45);
-    border-radius: 6px;
+  .action-link {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-accent);
     text-decoration: none;
-    color: oklch(65% 0.2 45);
+  }
+
+  .action-link:hover {
+    text-decoration: underline;
+  }
+
+  .action-link.muted {
+    color: var(--text-secondary);
     font-weight: 500;
-    transition: all 0.2s ease;
   }
 
-  .project-link:hover {
-    background: oklch(65% 0.2 45);
-    color: white;
+  @media (max-width: 900px) {
+    .featured-card {
+      grid-template-columns: 1fr;
+    }
+
+    .projects-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
   }
 
-  .project-link.primary {
-    background: oklch(65% 0.2 45);
-    color: white;
-  }
+  @media (max-width: 640px) {
+    .projects {
+      padding: 3.5rem 1rem;
+    }
 
-  .project-link.primary:hover {
-    background: oklch(55% 0.2 45);
-  }
-
-  @media (max-width: 768px) {
-    .section-title {
-      font-size: 2rem;
+    .featured-body {
+      padding: 1.35rem;
     }
 
     .projects-grid {
@@ -235,38 +452,3 @@ const title = 'Projetos'
     }
   }
 </style>
-
-<script>
-  // Image loading optimization
-  document.addEventListener('DOMContentLoaded', () => {
-    const images = document.querySelectorAll('.project-image[loading="lazy"]')
-
-    images.forEach((img) => {
-      const image = img as HTMLImageElement
-
-      // Skip loading effects for placeholder images
-      if (image.src.includes('product_placeholder.jpg')) {
-        image.setAttribute('data-loaded', 'true')
-        return
-      }
-
-      // Preload critical images (first 2)
-      if (Array.from(images).indexOf(image) < 3) {
-        image.loading = 'eager'
-      }
-
-      // Handle image load
-      image.addEventListener('load', () => {
-        image.setAttribute('data-loaded', 'true')
-      })
-
-      // Handle image error
-      image.addEventListener('error', () => {
-        image.style.opacity = '0.5'
-        image.src = '/product_placeholder.jpg'
-        image.alt = 'Image failed to load'
-        image.setAttribute('data-loaded', 'true')
-      })
-    })
-  })
-</script>

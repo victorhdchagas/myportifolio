@@ -11,7 +11,7 @@ import Contact from '../components/organisms/Contact.astro'
   <head>
     <meta charset="utf-8" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-    <meta name="viewport" content="width=device-width" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
     <title>Victor Hugo — Produtos Digitais e Sistemas Sob Medida</title>
     <meta
@@ -19,8 +19,7 @@ import Contact from '../components/organisms/Contact.astro'
       content="Victor Hugo constrói produtos digitais, catálogos e sistemas sob medida — enxutos, rápidos e feitos para resolver problemas reais."
     />
 
-    <!-- Performance and SEO meta tags -->
-    <meta name="theme-color" content="#ff6b35" />
+    <meta name="theme-color" content="#ea580c" />
     <meta name="color-scheme" content="light dark" />
     <link rel="canonical" href="https://victorhugo.info/" />
 
@@ -28,7 +27,10 @@ import Contact from '../components/organisms/Contact.astro'
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Victor Hugo" />
     <meta property="og:url" content="https://victorhugo.info/" />
-    <meta property="og:title" content="Victor Hugo — Produtos Digitais e Sistemas Sob Medida" />
+    <meta
+      property="og:title"
+      content="Victor Hugo — Produtos Digitais e Sistemas Sob Medida"
+    />
     <meta
       property="og:description"
       content="Produtos digitais, catálogos e sistemas sob medida — enxutos, rápidos e feitos para resolver problemas reais."
@@ -38,29 +40,27 @@ import Contact from '../components/organisms/Contact.astro'
     <meta property="og:image:height" content="630" />
     <meta property="og:locale" content="pt_BR" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Victor Hugo — Produtos Digitais e Sistemas Sob Medida" />
+    <meta
+      name="twitter:title"
+      content="Victor Hugo — Produtos Digitais e Sistemas Sob Medida"
+    />
     <meta
       name="twitter:description"
       content="Produtos digitais, catálogos e sistemas sob medida — enxutos, rápidos e feitos para resolver problemas reais."
     />
     <meta name="twitter:image" content="https://victorhugo.info/og-image.png" />
 
-    <!-- Preload critical resources -->
-    <link rel="modulepreload" href="/favicon.svg" />
-    <!-- Performance optimizations -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="dns-prefetch" href="//fonts.googleapis.com" />
-    <link rel="dns-prefetch" href="//fonts.gstatic.com" />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
       media="print"
       onload="this.media='all'"
     />
     <noscript>
       <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
         rel="stylesheet"
       />
     </noscript>
@@ -73,48 +73,56 @@ import Contact from '../components/organisms/Contact.astro'
       <About id="about" />
       <Contact id="contact" />
     </main>
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>© {new Date().getFullYear()} Victor Hugo</span>
+        <span aria-hidden="true">·</span>
+        <a href="/adrift-notes">Adrift Notes</a>
+      </div>
+    </footer>
 
     <MobileNav />
   </body>
 </html>
 
-<style>
+<style is:global>
   :root {
-    /* Light theme colors */
-    --bg-primary: oklch(100% 0 0);
-    --bg-secondary: oklch(96% 0.01 45);
-    --bg-tertiary: oklch(92% 0.01 45);
-    --text-primary: oklch(20% 0 0);
-    --text-secondary: oklch(45% 0 0);
-    --text-accent: oklch(65% 0.2 45);
-    --border-color: oklch(92% 0.01 45);
-    --shadow-color: oklch(0% 0 0 / 0.1);
+    /* Light theme — creme quente + laranja protagonista (alinhado ao cartão) */
+    --bg-primary: #faf7f2;
+    --bg-secondary: #f3ede3;
+    --bg-tertiary: #ebe3d6;
+    --surface: #ffffff;
+    --text-primary: #1c1917;
+    --text-secondary: #57534e;
+    --text-muted: #78716c;
+    --text-accent: #ea580c;
+    --accent-soft: #ffedd5;
+    --accent-ink: #c2410c;
+    --border-color: #e7e0d6;
+    --shadow-color: rgba(28, 25, 23, 0.06);
+    --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   }
 
   [data-theme='dark'] {
-    /* Dark theme colors */
-    --bg-primary: oklch(8% 0 0);
-    --bg-secondary: oklch(10% 0 0);
-    --bg-tertiary: oklch(15% 0 0);
-    --text-primary: oklch(85% 0 0);
-    --text-secondary: oklch(70% 0 0);
-    --text-accent: oklch(75% 0.2 45);
-    --border-color: oklch(40% 0 0);
-    --shadow-color: oklch(30% 0 0 / 1.6);
+    /* Dark theme — grafite profundo do cartão de visita + laranja quente */
+    --bg-primary: #111114;
+    --bg-secondary: #16161b;
+    --bg-tertiary: #1c1c23;
+    --surface: #18181e;
+    --text-primary: #fafafa;
+    --text-secondary: #a1a1aa;
+    --text-muted: #71717a;
+    --text-accent: #f97316;
+    --accent-soft: rgba(249, 115, 22, 0.14);
+    --accent-ink: #fb923c;
+    --border-color: #27272f;
+    --shadow-color: rgba(0, 0, 0, 0.35);
   }
 
   html {
     scroll-behavior: smooth;
-  }
-
-  main {
-    font-family:
-      'Inter',
-      -apple-system,
-      BlinkMacSystemFont,
-      'Segoe UI',
-      Roboto,
-      sans-serif;
   }
 
   * {
@@ -124,106 +132,51 @@ import Contact from '../components/organisms/Contact.astro'
   body {
     margin: 0;
     padding: 0;
+    font-family: var(--font-sans);
     line-height: 1.6;
     background: var(--bg-primary);
     color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
     transition:
-      background-color 0.3s ease,
-      color 0.3s ease;
-    font-family:
-      'Inter',
-      -apple-system,
-      BlinkMacSystemFont,
-      'Segoe UI',
-      Roboto,
-      sans-serif;
+      background-color 0.2s ease,
+      color 0.2s ease;
   }
 
-  /* Theme transition for all elements */
-  * {
-    transition:
-      color 0.3s ease,
-      background-color 0.3s ease,
-      border-color 0.3s ease,
-      box-shadow 0.3s ease;
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
   }
 
-  /* Theme-aware section backgrounds */
-  .hero {
-    background: linear-gradient(
-      135deg,
-      oklch(58% 0.18 45) 0%,
-      oklch(68% 0.18 45) 100%
-    );
+  .site-footer {
+    border-top: 1px solid var(--border-color);
+    padding: 2rem 1.5rem 5.5rem;
+    color: var(--text-muted);
+    font-size: 0.85rem;
   }
 
-  [data-theme='dark'] .hero {
-    background: linear-gradient(
-      135deg,
-      oklch(35% 0.18 45) 0%,
-      oklch(45% 0.18 45) 100%
-    );
+  .footer-inner {
+    max-width: 1080px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
   }
 
-  .projects {
-    background: var(--bg-secondary);
-  }
-
-  .about {
-    background: var(--bg-primary);
-  }
-
-  .contact {
-    background: var(--bg-secondary);
-  }
-
-  /* Theme-aware component styles */
-  .project-card {
-    background: var(--bg-primary);
-    box-shadow: 0 4px 6px var(--shadow-color);
-  }
-
-  .hero-cta {
-    background: var(--bg-primary);
-    color: oklch(65% 0.2 45);
-  }
-
-  .hero-cta:hover {
-    background: oklch(95% 0.05 45);
-  }
-
-  [data-theme='dark'] .hero-cta {
-    background: var(--bg-tertiary);
-    color: oklch(75% 0.2 45);
-  }
-
-  [data-theme='dark'] .hero-cta:hover {
-    background: oklch(20% 0 0);
-  }
-
-  .tech-tag {
-    background: var(--bg-tertiary);
+  .site-footer a {
     color: var(--text-secondary);
+    text-decoration: none;
   }
 
-  .project-description,
-  .about-bio,
-  .section-subtitle {
-    color: var(--text-secondary);
-  }
-
-  .section-title,
-  .project-title,
-  .about-text h3,
-  .contact-info h3 {
-    color: var(--text-primary);
-  }
-
-  .detail-item strong {
+  .site-footer a:hover {
     color: var(--text-accent);
   }
 
-  .skills-section h3 {
-    color: var(--text-primary);
+  @media (min-width: 769px) {
+    .site-footer {
+      padding-bottom: 2.5rem;
+    }
   }
 </style>

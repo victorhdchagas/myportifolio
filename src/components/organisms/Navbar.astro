@@ -6,46 +6,25 @@ export interface Props {
   brand?: string
 }
 
-const { brand = 'VHT' } = Astro.props
+const { brand = 'Victor Hugo' } = Astro.props
 ---
 
-<nav class="navbar" transition:name="navbar">
+<nav class="navbar" transition:name="navbar" aria-label="Navegação principal">
   <div class="nav-container">
-    <div class="nav-brand">
-      <a href="/">{brand}</a>
-    </div>
+    <a href="/" class="nav-brand">
+      <span class="brand-mark" aria-hidden="true">VH</span>
+      <span class="brand-name">{brand}</span>
+    </a>
 
     <div class="nav-links">
-      <a
-        href="/#hero"
-        class="nav-link"
-        data-i18n-pt="Início"
-        data-i18n-en="Home">Início</a
-      >
-      <a
-        href="/#projects"
-        class="nav-link"
-        data-i18n-pt="Projetos"
-        data-i18n-en="Projects">Projetos</a
-      >
-      <a
-        href="/adrift-notes"
-        class="nav-link"
-        data-i18n-pt="Notas"
-        data-i18n-en="Adrift Notes">Notas</a
-      >
-      <a href="/#about" class="nav-link" data-i18n-pt="Sobre" data-i18n-en="About"
-        >Sobre</a
-      >
-      <a
-        href="/#contact"
-        class="nav-link"
-        data-i18n-pt="Contato"
-        data-i18n-en="Contact">Contato</a
-      >
+      <a href="/#hero" class="nav-link">Início</a>
+      <a href="/#projects" class="nav-link">Projetos</a>
+      <a href="/adrift-notes" class="nav-link">Notas</a>
+      <a href="/#about" class="nav-link">Sobre</a>
     </div>
 
     <div class="nav-actions">
+      <a href="/#contact" class="nav-cta">Contato</a>
       <ThemeToggle />
     </div>
   </div>
@@ -57,91 +36,103 @@ const { brand = 'VHT' } = Astro.props
     top: 0;
     left: 0;
     right: 0;
-    background: var(--bg-primary);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid oklch(65% 0.2 45 / 0.1);
+    background: color-mix(in srgb, var(--bg-primary) 86%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-color);
     z-index: 1000;
-    transition: all 0.3s ease;
-  }
-
-  [data-theme='dark'] .navbar {
-    background: oklch(10% 0 0 / 0.95);
-    border-bottom: 1px solid oklch(75% 0.2 45 / 0.2);
   }
 
   .nav-container {
-    max-width: 1200px;
+    max-width: 1080px;
     margin: 0 auto;
-    padding: 0 2rem;
+    padding: 0 1.5rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 70px;
+    height: 64px;
+    gap: 1.5rem;
   }
 
-  .nav-brand a {
-    font-size: 1.5rem;
-    font-weight: bold;
-    color: var(--text-primary);
+  .nav-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
     text-decoration: none;
-    transition: color 0.2s ease;
-  }
-
-  .nav-brand a:hover {
-    color: var(--text-secondary);
-  }
-
-  [data-theme='dark'] .nav-brand a {
     color: var(--text-primary);
+  }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--text-accent);
+    color: #ffffff;
+    font-family: var(--font-display, system-ui, sans-serif);
+    font-weight: 800;
+    font-size: 0.8rem;
+    letter-spacing: -0.02em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .brand-name {
+    font-family: var(--font-display, system-ui, sans-serif);
+    font-weight: 700;
+    font-size: 0.98rem;
+    letter-spacing: -0.02em;
   }
 
   .nav-links {
     display: flex;
-    gap: 2rem;
+    align-items: center;
+    gap: 0.25rem;
   }
 
   .nav-link {
-    color: var(--text-primary);
+    color: var(--text-secondary);
     text-decoration: none;
+    font-size: 0.9rem;
     font-weight: 500;
-    transition: color 0.2s ease;
-    position: relative;
+    padding: 0.45rem 0.8rem;
+    border-radius: 8px;
+    transition:
+      color 0.16s ease,
+      background-color 0.16s ease;
   }
 
   .nav-link:hover {
-    color: oklch(65% 0.2 45);
-  }
-
-  .nav-link::after {
-    content: '';
-    position: absolute;
-    bottom: -5px;
-    left: 0;
-    width: 0;
-    height: 2px;
-    background: oklch(65% 0.2 45);
-    transition: width 0.3s ease;
-  }
-
-  .nav-link:hover::after {
-    width: 100%;
-  }
-
-  [data-theme='dark'] .nav-link {
-    color: oklch(85% 0 0);
-  }
-
-  [data-theme='dark'] .nav-link:hover {
-    color: oklch(75% 0.2 45);
-  }
-
-  [data-theme='dark'] .nav-link::after {
-    background: oklch(75% 0.2 45);
+    color: var(--text-primary);
+    background: var(--bg-secondary);
   }
 
   .nav-actions {
     display: flex;
     align-items: center;
+    gap: 0.65rem;
+  }
+
+  .nav-cta {
+    padding: 0.48rem 0.95rem;
+    border-radius: 9px;
+    background: var(--surface, var(--bg-secondary));
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 600;
+    transition:
+      border-color 0.16s ease,
+      color 0.16s ease,
+      background-color 0.16s ease;
+  }
+
+  .nav-cta:hover {
+    border-color: var(--text-accent);
+    color: var(--text-accent);
+    background: var(--accent-soft, var(--bg-secondary));
   }
 
   @media (max-width: 768px) {
@@ -149,74 +140,26 @@ const { brand = 'VHT' } = Astro.props
       padding: 0 1rem;
     }
 
-    .nav-links {
+    .nav-links,
+    .nav-cta {
       display: none;
-    }
-
-    .nav-brand a {
-      font-size: 1.25rem;
     }
   }
 </style>
 
 <script>
-  import { applyLanguage } from '../../scripts/i18n.js'
-
-  // Apply theme on page load (including view transitions)
   function applyTheme() {
-    const savedTheme = localStorage.getItem('theme') || 'light'
-    document.documentElement.setAttribute('data-theme', savedTheme)
+    const savedTheme = localStorage.getItem('theme')
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+    const theme = savedTheme || (prefersDark ? 'dark' : 'light')
+    document.documentElement.setAttribute('data-theme', theme)
 
-    // Update toggle button visual state
     const toggle = document.getElementById('theme-toggle')
     if (toggle) {
-      if (savedTheme === 'dark') {
-        toggle.classList.add('dark')
-      } else {
-        toggle.classList.remove('dark')
-      }
+      toggle.classList.toggle('dark', theme === 'dark')
     }
   }
 
-  // Apply theme on initial load
   applyTheme()
-
-  // Apply the browser language to the navigation labels
-  applyLanguage()
-
-  // Re-apply on view transition page loads
-  document.addEventListener('astro:page-load', () => {
-    applyTheme()
-    applyLanguage()
-  })
-
-  // Smooth scrolling for navigation links
-  document.addEventListener('DOMContentLoaded', () => {
-    const navLinks = document.querySelectorAll('.nav-link')
-
-    navLinks.forEach((link) => {
-      link.addEventListener('click', (e) => {
-        const href = link.getAttribute('href') || ''
-
-        // Handle external links (starting with /)
-        if (href.startsWith('/')) {
-          // Allow default navigation for external links
-          return
-        }
-
-        // Handle anchor links
-        e.preventDefault()
-        const targetId = href.substring(1)
-        const targetElement = document.getElementById(targetId)
-
-        if (targetElement) {
-          const offsetTop = targetElement.offsetTop - 70 // Account for fixed navbar
-          window.scrollTo({
-            top: offsetTop,
-            behavior: 'smooth',
-          })
-        }
-      })
-    })
-  })
+  document.addEventListener('astro:page-load', applyTheme)
 </script>
