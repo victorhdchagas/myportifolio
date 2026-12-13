@@ -136,9 +136,13 @@
             <label>
               Estilo da placa
               <select id="pl-theme">
-                <option value="dark">Escura (identidade TapIn · ideal p/ gráfica)</option>
-                <option value="light">Clara (econômica p/ impressora jato de tinta)</option>
+                <option value="light">Clara (limpa · ideal p/ qualquer balcão)</option>
+                <option value="dark">Escura (fundo grafite)</option>
               </select>
+            </label>
+            <label>
+              Cor de destaque da loja
+              <input id="pl-accent" type="color" value="#ea580c" />
             </label>
             <div class="act-cell">
               <button type="submit">Atualizar placa</button>
@@ -929,75 +933,64 @@
           urlIn.value = `${window.location.origin}/tapin`
         }
         const targetUrl = urlIn.value.trim()
-        const theme = ($('pl-theme') as HTMLSelectElement).value || 'dark'
+        const theme = ($('pl-theme') as HTMLSelectElement).value || 'light'
+        const accent = ($('pl-accent') as HTMLInputElement).value || '#ea580c'
         const isDark = theme === 'dark'
 
         const W = canvas.width // 1240 (A6 @ 300 DPI)
         const H = canvas.height // 1748
 
-        // Fundo + moldura
-        ctx.fillStyle = isDark ? '#141417' : '#faf7f2'
+        // Fundo + moldura 100% focada na loja
+        ctx.fillStyle = isDark ? '#141417' : '#ffffff'
         ctx.fillRect(0, 0, W, H)
 
-        // Faixa superior e inferior em terracota
-        ctx.fillStyle = '#d4855c'
-        ctx.fillRect(0, 0, W, 22)
-        ctx.fillRect(0, H - 22, W, 22)
+        // Faixa fina na cor da loja no topo e no rodapé
+        ctx.fillStyle = accent
+        ctx.fillRect(0, 0, W, 24)
+        ctx.fillRect(0, H - 16, W, 16)
 
         // Borda interna sutil
-        ctx.strokeStyle = isDark ? '#2a2a33' : '#e5ddd2'
+        ctx.strokeStyle = isDark ? '#2a2a33' : '#e4e4e7'
         ctx.lineWidth = 4
-        drawRoundRect(ctx, 56, 62, W - 112, H - 124, 44)
+        drawRoundRect(ctx, 56, 64, W - 112, H - 120, 44)
         ctx.stroke()
 
-        // Logo TapIn + Eyebrow
-        try {
-          const icon = await loadImage('/tapin-icon.svg')
-          ctx.drawImage(icon, W / 2 - 190, 118, 76, 76)
-        } catch {}
-
-        ctx.fillStyle = isDark ? '#ffffff' : '#1c1917'
-        ctx.font = '800 54px "Plus Jakarta Sans", system-ui, sans-serif'
-        ctx.textAlign = 'left'
-        ctx.fillText('TapIn', W / 2 - 94, 165)
-
-        ctx.fillStyle = '#d4855c'
-        ctx.font = '700 22px system-ui, sans-serif'
-        ctx.fillText('O SINAL QUE VOCÊ PEDIU', W / 2 - 94, 196)
-
-        // Nome da loja
+        // Selo discreto de contexto (sem marca TapIn no topo)
         ctx.textAlign = 'center'
-        ctx.fillStyle = isDark ? '#ffffff' : '#1c1917'
-        ctx.font = '800 66px "Plus Jakarta Sans", system-ui, sans-serif'
-        const nameLines = wrapCanvasText(ctx, name, W - 200).slice(0, 2)
-        let y = 320
+        ctx.fillStyle = accent
+        ctx.font = '800 28px Inter, system-ui, sans-serif'
+        ctx.fillText('CATÁLOGO DIGITAL', W / 2, 162)
+
+        // Nome da loja em total destaque
+        ctx.fillStyle = isDark ? '#ffffff' : '#18181b'
+        ctx.font = '800 76px "Plus Jakarta Sans", system-ui, sans-serif'
+        const nameLines = wrapCanvasText(ctx, name, W - 180).slice(0, 2)
+        let y = 264
         for (const line of nameLines) {
           ctx.fillText(line, W / 2, y)
-          y += 78
+          y += 88
         }
 
-        // Subtítulo
-        ctx.fillStyle = isDark ? '#b4b4be' : '#57534e'
-        ctx.font = '500 34px Inter, system-ui, sans-serif'
-        const subLines = wrapCanvasText(ctx, sub, W - 220).slice(0, 2)
+        // Chamada curta da loja
+        ctx.fillStyle = isDark ? '#b4b4be' : '#52525b'
+        ctx.font = '500 35px Inter, system-ui, sans-serif'
+        const subLines = wrapCanvasText(ctx, sub, W - 210).slice(0, 2)
         y += 8
         for (const line of subLines) {
           ctx.fillText(line, W / 2, y)
-          y += 46
+          y += 48
         }
 
         // Cartão branco com QR gigante (alto contraste pra câmera ler de longe)
-        const qrBox = 720
+        const qrBox = 760
         const qrX = (W - qrBox) / 2
-        const qrY = 530
+        const qrY = 500
         ctx.fillStyle = '#ffffff'
-        drawRoundRect(ctx, qrX, qrY, qrBox, qrBox, 36)
+        drawRoundRect(ctx, qrX, qrY, qrBox, qrBox, 38)
         ctx.fill()
-        if (!isDark) {
-          ctx.strokeStyle = '#d4855c'
-          ctx.lineWidth = 6
-          ctx.stroke()
-        }
+        ctx.strokeStyle = isDark ? '#32323e' : accent
+        ctx.lineWidth = 6
+        ctx.stroke()
 
         try {
           const qrResp = await fetch(
@@ -1008,32 +1001,33 @@
             const qrImg = await loadImage(
               `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`
             )
-            ctx.drawImage(qrImg, qrX + 28, qrY + 28, qrBox - 56, qrBox - 56)
+            ctx.drawImage(qrImg, qrX + 30, qrY + 30, qrBox - 60, qrBox - 60)
           }
         } catch {}
 
         // Instrução em 3 passos curtos abaixo do QR
-        const pillY = qrY + qrBox + 74
-        ctx.fillStyle = isDark ? '#241b17' : '#ffedd5'
-        drawRoundRect(ctx, 130, pillY, W - 260, 88, 44)
+        const pillY = qrY + qrBox + 70
+        ctx.fillStyle = isDark ? '#1f1f26' : '#f4f4f5'
+        drawRoundRect(ctx, 118, pillY, W - 236, 90, 45)
         ctx.fill()
-        ctx.strokeStyle = '#d4855c'
+        ctx.strokeStyle = accent
         ctx.lineWidth = 3
         ctx.stroke()
 
-        ctx.fillStyle = isDark ? '#f4c2a3' : '#9a3412'
+        ctx.fillStyle = isDark ? '#fafafa' : '#18181b'
         ctx.font = '700 32px Inter, system-ui, sans-serif'
-        ctx.fillText('1. Aponte a câmera  ·  2. Veja os itens  ·  3. Receba avisos', W / 2, pillY + 56)
+        ctx.fillText('1. Aponte a câmera  ·  2. Veja os itens  ·  3. Receba avisos', W / 2, pillY + 57)
 
-        // Rodapé com URL limpa
-        ctx.fillStyle = isDark ? '#8b8b96' : '#78716c'
+        // Endereço da loja
+        ctx.fillStyle = isDark ? '#a1a1aa' : '#52525b'
         ctx.font = '600 28px ui-monospace, monospace'
         const cleanUrl = targetUrl.replace(/^https?:\/\//, '')
-        ctx.fillText(cleanUrl.slice(0, 48), W / 2, H - 148)
+        ctx.fillText(cleanUrl.slice(0, 50), W / 2, H - 145)
 
-        ctx.fillStyle = '#d4855c'
-        ctx.font = '700 26px Inter, system-ui, sans-serif'
-        ctx.fillText('Sem instalar app · Sem cadastro obrigatório', W / 2, H - 96)
+        // Rodapé minimalista e discreto
+        ctx.fillStyle = isDark ? '#52525b' : '#a1a1aa'
+        ctx.font = '500 22px Inter, system-ui, sans-serif'
+        ctx.fillText('Sem instalar app · Powered by TapIn', W / 2, H - 94)
       }
 
       $('plaque-form').addEventListener('submit', (ev) => {
@@ -1041,6 +1035,7 @@
         void renderPlaque()
       })
       $('pl-theme').addEventListener('change', () => void renderPlaque())
+      $('pl-accent').addEventListener('input', () => void renderPlaque())
 
       $('pl-dl-png').addEventListener('click', async () => {
         await renderPlaque()
