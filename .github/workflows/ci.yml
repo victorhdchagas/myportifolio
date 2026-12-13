@@ -30,11 +30,11 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.22'
+          go-version-file: signaling/go.mod
           cache-dependency-path: signaling/go.sum
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --config.strict-dep-builds=false
+        run: pnpm install --frozen-lockfile
 
       - name: Go tests
         working-directory: signaling
