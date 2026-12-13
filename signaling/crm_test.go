@@ -182,4 +182,78 @@ func TestCRMHTTPFunnelAuthAndWhatsAppProtection(t *testing.T) {
 	if len(ov.Visitors) != 1 || ov.Visitors[0].Label != "Padaria Sol (cartão 13/12)" || ov.Visitors[0].Status != "contato" {
 		t.Errorf("visitante não atualizado: %+v", ov.Visitors)
 	}
+
+	// Atualiza status e notas do link da loja
+	linkPatch, _ := json.Marshal(map[string]any{
+		"label":  "Padaria Sol — Penha",
+		"notes":  "Falei com dona Maria, voltar terça",
+		"status": "negociando",
+	})
+	req2, _ := http.NewRequest("PATCH", ts.URL+"/tapin/admin/api/links/padaria-sol", bytes.NewReader(linkPatch))
+	req2.Header.Set("Content-Type", "application/json")
+	r, err = aClient.Do(req2)
+	if err != nil || r.StatusCode != 200 {
+		t.Fatalf("patch link = %v %d", err, r.StatusCode)
+	}
+	r.Body.Close()
+
+	// Exportação CSV (links + events)
+	r, err = aClient.Get(ts.URL + "/tapin/admin/api/export.csv?type=links")
+	if err != nil || r.StatusCode != 200 {
+		t.Fatalf("export csv = %v %d", err, r.StatusCode)
+	}
+	var csvBuf bytes.Buffer
+	_, _ = csvBuf.ReadFrom(r.Body)
+	r.Body.Close()
+	csvText := csvBuf.String()
+	if !strings.Contains(csvText, "padaria-sol") || !strings.Contains(csvText, "negociando") || !strings.Contains(csvText, "dona Maria") {
+		t.Errorf("CSV links sem dados esperados: %s", csvText)
+	}
+
+	// QR SVG por loja
+	r, err = aClient.Get(ts.URL + "/tapin/admin/api/qr/padaria-sol.svg")
+	if err != nil || r.StatusCode != 200 {
+		t.Fatalf("qr svg = %v %d", err, r.StatusCode)
+	}
+	if ct := r.Header.Get("Content-Type"); !strings.Contains(ct, "image/svg+xml") {
+		t.Errorf("content-type QR inesperado: %s", ct)
+	}
+	var svgBuf bytes.Buffer
+	_, _ = svgBuf.ReadFrom(r.Body)
+	r.Body.Close()
+	if !strings.Contains(svgBuf.String(), "<svg ") {
+		t.Errorf("resposta QR não é SVG")
+	}
+}
+
+func TestCRMStore_PeriodFilter(t *testing.T) {
+	dir := t.TempDir()
+	crm, err := OpenCRMStore(filepath.Join(dir, "crm.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+
+	// Evento antigo (há 15 dias)
+	crm.now = func() time.Time { return base.Add(-15 * 24 * time.Hour) }
+	_, _, _, err = crm.RecordVisit("", "loja-antiga", "177.42.1.1", "Mozilla/5.0 Chrome/120", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Evento recente (hoje)
+	crm.now = func() time.Time { return base }
+	_, _, _, err = crm.RecordVisit("", "loja-nova", "177.42.1.2", "Mozilla/5.0 Chrome/120", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ov7 := crm.OverviewFiltered("", 7)
+	if ov7.Totals.Views != 1 || ov7.Totals.UniqueVisitors != 1 {
+		t.Errorf("overview 7d esperado 1/1, obtido %+v", ov7.Totals)
+	}
+	ovAll := crm.OverviewFiltered("", 0)
+	if ovAll.Totals.Views != 2 || ovAll.Totals.UniqueVisitors != 2 {
+		t.Errorf("overview total esperado 2/2, obtido %+v", ovAll.Totals)
+	}
 }

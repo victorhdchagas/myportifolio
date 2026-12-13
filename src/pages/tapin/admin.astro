@@ -1,13 +1,14 @@
 ---
 // Painel admin do CRM de links (/tapin/admin).
 // Reaproveita o mesmo login e sessão admin de /reuniao/admin.
-// Mostra ranking de links, lojas/visitantes (com IP até 30 dias, depois mascarado),
-// tempo médio na página, cliques na demo e no WhatsApp, e configurações de destino.
+// Pensado para uso rápido no celular na rua: status/notas por loja,
+// QR Code instantâneo na tela (SVG/PNG), filtro de período e export CSV.
 ---
 
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="/tapin-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>CRM de Links — Admin</title>
@@ -38,8 +39,8 @@
     <main id="panel-view" hidden>
       <header class="top-bar">
         <div>
-          <h1>📊 Esteira &amp; CRM de Links</h1>
-          <p class="muted">Scans do cartão, links por loja, cliques na demo, WhatsApp e tempo de página.</p>
+          <h1>Esteira &amp; CRM de Links</h1>
+          <p class="muted">Scans do cartão, links por loja, QR na hora, cliques na demo e WhatsApp.</p>
         </div>
         <div class="top-actions">
           <a href="/reuniao/admin" class="btn-sec">Chaves de reunião</a>
@@ -47,6 +48,20 @@
           <button id="logout-btn" type="button" class="btn-sec">Sair</button>
         </div>
       </header>
+
+      <section class="toolbar" aria-label="Período e exportação">
+        <div class="period-group" role="group" aria-label="Filtrar período">
+          <button type="button" class="period-btn" data-days="1">Hoje</button>
+          <button type="button" class="period-btn" data-days="7">7 dias</button>
+          <button type="button" class="period-btn" data-days="30">30 dias</button>
+          <button type="button" class="period-btn active" data-days="0">Tudo</button>
+        </div>
+        <div class="export-group">
+          <a id="csv-links" class="btn-sec small" href="/tapin/admin/api/export.csv?type=links&days=0">CSV Lojas</a>
+          <a id="csv-visitors" class="btn-sec small" href="/tapin/admin/api/export.csv?type=visitors&days=0">CSV Visitantes</a>
+          <a id="csv-events" class="btn-sec small" href="/tapin/admin/api/export.csv?type=events&days=0">CSV Eventos</a>
+        </div>
+      </section>
 
       <p id="panel-error" class="err" hidden></p>
       <p id="panel-ok" class="ok" hidden></p>
@@ -60,40 +75,26 @@
       </section>
 
       <section class="card">
-        <h2>🔗 Links rastreados (ranking)</h2>
-        <p class="muted">Crie um link por loja para saber exatamente quem clicou — ou use <code>/tapin</code> no cartão geral.</p>
+        <h2>Links rastreados &amp; pipeline de lojas</h2>
+        <p class="muted">Crie um link por loja para rastrear quem escaneou, anotar a conversa e mostrar o QR direto da tela.</p>
         <form id="new-link-form" class="row-form">
           <input id="link-slug" placeholder="slug (ex.: padaria-sol)" required />
           <input id="link-label" placeholder="nome da loja (ex.: Padaria Sol — Penha)" />
+          <input id="link-notes" placeholder="anotação inicial (opcional)" />
           <input id="link-target" placeholder="destino opcional (vazio = demo padrão)" />
           <button type="submit">Criar link</button>
         </form>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Link</th>
-                <th>Visitas</th>
-                <th>Únicos</th>
-                <th>Demo</th>
-                <th>Zap</th>
-                <th>Tempo méd.</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="links-body"></tbody>
-          </table>
-        </div>
+        <div id="links-list" class="links-list"></div>
       </section>
 
       <section class="card">
-        <h2>🏪 Lojas &amp; visitantes</h2>
+        <h2>Visitantes &amp; dispositivos</h2>
         <p class="muted">IP completo fica salvo por 30 dias para você rotular a loja; depois vira <code>177.42.*.*</code> automaticamente.</p>
         <div id="visitors-list" class="visitors"></div>
       </section>
 
       <section class="card">
-        <h2>⚙️ Destino da demo e WhatsApp</h2>
+        <h2>Destino da demo e WhatsApp</h2>
         <p class="muted">Quando comprar o domínio definitivo do TapIn, troque a URL abaixo — todos os cartões impressos continuam valendo.</p>
         <form id="settings-form" class="stack-form">
           <label>
@@ -111,6 +112,24 @@
       </section>
     </main>
 
+    <!-- Modal de QR Code grande para mostrar direto no celular ou baixar -->
+    <div id="qr-modal" class="modal-backdrop" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="qr-title">
+        <div class="modal-head">
+          <div>
+            <h2 id="qr-title">QR Code</h2>
+            <p id="qr-url" class="mono-sub"></p>
+          </div>
+          <button id="qr-close" type="button" class="btn-sec small" aria-label="Fechar">✕</button>
+        </div>
+        <div id="qr-stage" class="qr-stage"></div>
+        <div class="modal-actions">
+          <a id="qr-dl-svg" class="btn-sec" download>Baixar SVG</a>
+          <button id="qr-dl-png" type="button">Baixar PNG</button>
+        </div>
+      </div>
+    </div>
+
     <script>
       const AUTH_API = '/reuniao/admin/api'
       const CRM_API = '/tapin/admin/api'
@@ -119,6 +138,10 @@
       const setupView = $('setup-view')
       const loginView = $('login-view')
       const panelView = $('panel-view')
+
+      let currentDays = 0
+      let currentQRSlug = ''
+      let currentQRSVG = ''
 
       function show(view: 'setup' | 'login' | 'panel') {
         setupView.hidden = view !== 'setup'
@@ -167,15 +190,85 @@
         })
       }
 
+      function updateExportLinks() {
+        ;($('csv-links') as HTMLAnchorElement).href = `${CRM_API}/export.csv?type=links&days=${currentDays}`
+        ;($('csv-visitors') as HTMLAnchorElement).href = `${CRM_API}/export.csv?type=visitors&days=${currentDays}`
+        ;($('csv-events') as HTMLAnchorElement).href = `${CRM_API}/export.csv?type=events&days=${currentDays}`
+      }
+
+      async function openQRModal(slug: string, label: string, fullUrl: string) {
+        currentQRSlug = slug
+        $('qr-title').textContent = label || slug
+        $('qr-url').textContent = fullUrl
+        const stage = $('qr-stage')
+        stage.textContent = 'Gerando QR…'
+        $('qr-modal').hidden = false
+
+        const svgEndpoint = `${CRM_API}/qr/${encodeURIComponent(slug)}.svg`
+        const dlSvg = $('qr-dl-svg') as HTMLAnchorElement
+        dlSvg.href = svgEndpoint
+        dlSvg.download = `qr-tapin-${slug}.svg`
+
+        try {
+          const resp = await fetch(svgEndpoint)
+          if (!resp.ok) throw new Error('Falha ao gerar QR')
+          currentQRSVG = await resp.text()
+          const img = document.createElement('img')
+          img.alt = `QR Code para ${label || slug}`
+          img.width = 280
+          img.height = 280
+          img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(currentQRSVG)}`
+          stage.textContent = ''
+          stage.appendChild(img)
+        } catch (e) {
+          stage.textContent = (e as Error).message
+        }
+      }
+
+      function closeQRModal() {
+        $('qr-modal').hidden = true
+      }
+
+      $('qr-close').addEventListener('click', closeQRModal)
+      $('qr-modal').addEventListener('click', (e) => {
+        if (e.target === $('qr-modal')) closeQRModal()
+      })
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeQRModal()
+      })
+
+      $('qr-dl-png').addEventListener('click', () => {
+        if (!currentQRSVG) return
+        const img = new Image()
+        img.onload = () => {
+          const canvas = document.createElement('canvas')
+          canvas.width = 960
+          canvas.height = 960
+          const ctx = canvas.getContext('2d')
+          if (!ctx) return
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, canvas.width, canvas.height)
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+          const a = document.createElement('a')
+          a.href = canvas.toDataURL('image/png')
+          a.download = `qr-tapin-${currentQRSlug || 'cartao'}.png`
+          a.click()
+        }
+        img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(currentQRSVG)}`
+      })
+
       interface LinkStat {
         slug: string
         label: string
         targetUrl?: string
+        notes?: string
+        status?: string
         views: number
         uniqueVisitors: number
         demoClicks: number
         whatsappClicks: number
         avgDurationSec: number
+        lastAt?: string
       }
 
       interface VisitorItem {
@@ -211,10 +304,13 @@
         visitors: VisitorItem[]
       }
 
+      const linkStatuses = ['ativo', 'visitada', 'negociando', 'fechou', 'arquivada']
+
       async function loadOverview() {
         setMsg('panel-error', '')
+        updateExportLinks()
         try {
-          const ov = (await req(CRM_API, 'GET', '/overview')) as Overview
+          const ov = (await req(CRM_API, 'GET', `/overview?days=${currentDays}`)) as Overview
           $('k-views').textContent = String(ov.totals.views)
           $('k-uniq').textContent = String(ov.totals.uniqueVisitors)
           $('k-demo').textContent = String(ov.totals.demoClicks)
@@ -226,37 +322,39 @@
             ? `configurado (${ov.settings.whatsappHint})`
             : 'não configurado'
 
-          // Links
-          const lb = $('links-body')
-          lb.textContent = ''
+          // Links (layout em cards responsivos — ideal para operar no celular)
+          const list = $('links-list')
+          list.textContent = ''
           for (const l of ov.links) {
-            const tr = document.createElement('tr')
             const url =
               l.slug === 'cartao'
                 ? `${window.location.origin}/tapin`
                 : `${window.location.origin}/tapin?l=${encodeURIComponent(l.slug)}`
 
-            const tdName = document.createElement('td')
-            const strong = document.createElement('strong')
-            strong.textContent = l.label
+            const card = document.createElement('div')
+            card.className = 'link-card'
+            card.dataset.slug = l.slug
+
+            const top = document.createElement('div')
+            top.className = 'link-top'
+
+            const info = document.createElement('div')
+            const titleEl = document.createElement('strong')
+            titleEl.textContent = l.label
             const sub = document.createElement('div')
             sub.className = 'mono-sub'
             sub.textContent = l.slug === 'cartao' ? '/tapin' : `/tapin?l=${l.slug}`
-            tdName.append(strong, sub)
+            info.append(titleEl, sub)
 
-            const tdViews = document.createElement('td')
-            tdViews.textContent = String(l.views)
-            const tdUniq = document.createElement('td')
-            tdUniq.textContent = String(l.uniqueVisitors)
-            const tdDemo = document.createElement('td')
-            tdDemo.textContent = String(l.demoClicks)
-            const tdZap = document.createElement('td')
-            tdZap.textContent = String(l.whatsappClicks)
-            const tdDur = document.createElement('td')
-            tdDur.textContent = fmtDur(l.avgDurationSec)
+            const actions = document.createElement('div')
+            actions.className = 'act-cell'
 
-            const tdAct = document.createElement('td')
-            tdAct.className = 'act-cell'
+            const qrBtn = document.createElement('button')
+            qrBtn.type = 'button'
+            qrBtn.className = 'btn-sec small'
+            qrBtn.textContent = 'QR'
+            qrBtn.addEventListener('click', () => void openQRModal(l.slug, l.label, url))
+
             const cp = document.createElement('button')
             cp.type = 'button'
             cp.className = 'btn-sec small'
@@ -266,22 +364,74 @@
               cp.textContent = 'Copiado!'
               setTimeout(() => (cp.textContent = 'Copiar'), 1500)
             })
-            tdAct.appendChild(cp)
+
+            actions.append(qrBtn, cp)
             if (l.slug !== 'cartao') {
               const del = document.createElement('button')
               del.type = 'button'
               del.className = 'btn-danger small'
               del.textContent = '✕'
+              del.title = `Remover ${l.slug}`
               del.addEventListener('click', async () => {
                 if (!confirm(`Remover link ${l.slug}?`)) return
                 await req(CRM_API, 'DELETE', `/links/${l.slug}`)
                 await loadOverview()
               })
-              tdAct.appendChild(del)
+              actions.appendChild(del)
+            }
+            top.append(info, actions)
+
+            const metrics = document.createElement('div')
+            metrics.className = 'link-metrics'
+            metrics.textContent =
+              `${l.views} visitas · ${l.uniqueVisitors} únicos · ${l.demoClicks} demo · ${l.whatsappClicks} Zap · ${fmtDur(l.avgDurationSec)}` +
+              (l.lastAt ? ` · último ${fmtDate(l.lastAt)}` : '')
+
+            const editForm = document.createElement('form')
+            editForm.className = 'link-edit-form'
+
+            const selStatus = document.createElement('select')
+            selStatus.setAttribute('aria-label', `Status de ${l.slug}`)
+            const curStatus = l.status || 'ativo'
+            for (const st of linkStatuses) {
+              const opt = document.createElement('option')
+              opt.value = st
+              opt.textContent = st
+              if (st === curStatus) opt.selected = true
+              selStatus.appendChild(opt)
             }
 
-            tr.append(tdName, tdViews, tdUniq, tdDemo, tdZap, tdDur, tdAct)
-            lb.appendChild(tr)
+            const notesIn = document.createElement('input')
+            notesIn.placeholder = 'Anotação de campo (ex.: falei com dono, voltar terça)'
+            notesIn.value = l.notes || ''
+
+            const saveBtn = document.createElement('button')
+            saveBtn.type = 'submit'
+            saveBtn.className = 'small'
+            saveBtn.textContent = 'Salvar'
+
+            editForm.addEventListener('submit', async (ev) => {
+              ev.preventDefault()
+              saveBtn.disabled = true
+              try {
+                await req(CRM_API, 'PATCH', `/links/${encodeURIComponent(l.slug)}`, {
+                  label: l.label,
+                  targetUrl: l.targetUrl || '',
+                  notes: notesIn.value,
+                  status: selStatus.value,
+                })
+                setMsg('panel-ok', `Link ${l.slug} atualizado.`)
+                setTimeout(() => setMsg('panel-ok', ''), 2500)
+              } catch (e) {
+                setMsg('panel-error', (e as Error).message)
+              } finally {
+                saveBtn.disabled = false
+              }
+            })
+
+            editForm.append(selStatus, notesIn, saveBtn)
+            card.append(top, metrics, editForm)
+            list.appendChild(card)
           }
 
           // Visitantes / Lojas
@@ -290,7 +440,7 @@
           if (!ov.visitors.length) {
             const p = document.createElement('p')
             p.className = 'muted'
-            p.textContent = 'Nenhum acesso registrado ainda. Escaneie /tapin para testar.'
+            p.textContent = 'Nenhum acesso neste período. Escaneie /tapin para testar.'
             vl.appendChild(p)
             return
           }
@@ -310,7 +460,7 @@
 
             const stats = document.createElement('div')
             stats.className = 'v-stats'
-            stats.textContent = `👁 ${v.views} visitas · 🚀 ${v.demoClicks} demo · 💬 ${v.whatsappClicks} Zap · ⏱ ${fmtDur(v.totalSec)}`
+            stats.textContent = `${v.views} visitas · ${v.demoClicks} demo · ${v.whatsappClicks} Zap · ${fmtDur(v.totalSec)}`
 
             const form = document.createElement('form')
             form.className = 'v-form'
@@ -346,7 +496,7 @@
                   notes: inNotes.value,
                   status: sel.value,
                 })
-                setMsg('panel-ok', `Loja ${v.id} atualizada.`)
+                setMsg('panel-ok', `Visitante ${v.id} atualizado.`)
                 setTimeout(() => setMsg('panel-ok', ''), 2500)
               } catch (e) {
                 setMsg('panel-error', (e as Error).message)
@@ -364,6 +514,16 @@
             setMsg('panel-error', (e as Error).message)
           }
         }
+      }
+
+      for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>('.period-btn'))) {
+        btn.addEventListener('click', () => {
+          currentDays = Number(btn.dataset.days || '0')
+          for (const other of Array.from(document.querySelectorAll<HTMLButtonElement>('.period-btn'))) {
+            other.classList.toggle('active', other === btn)
+          }
+          void loadOverview()
+        })
       }
 
       async function boot() {
@@ -423,15 +583,18 @@
         setMsg('panel-error', '')
         const slugEl = $('link-slug') as HTMLInputElement
         const lblEl = $('link-label') as HTMLInputElement
+        const notesEl = $('link-notes') as HTMLInputElement
         const tgtEl = $('link-target') as HTMLInputElement
         try {
           await req(CRM_API, 'POST', '/links', {
             slug: slugEl.value,
             label: lblEl.value,
+            notes: notesEl.value,
             targetUrl: tgtEl.value,
           })
           slugEl.value = ''
           lblEl.value = ''
+          notesEl.value = ''
           tgtEl.value = ''
           setMsg('panel-ok', 'Link criado!')
           await loadOverview()
@@ -484,22 +647,37 @@
     justify-content: center;
   }
   .auth-card { width: min(22rem, 100%); margin-top: 3rem; }
-  main { width: 100%; max-width: 64rem; display: flex; flex-direction: column; gap: 1.1rem; }
+  main { width: 100%; max-width: 64rem; display: flex; flex-direction: column; gap: 1rem; }
   .top-bar { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
   .top-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+  .period-group, .export-group { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  .period-btn {
+    background: var(--panel);
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 0.42rem 0.8rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .period-btn.active {
+    background: var(--accent);
+    color: #111114;
+    border-color: var(--accent);
+  }
   h1 { margin: 0; font-size: 1.45rem; }
   h2 { margin: 0 0 0.3rem; font-size: 1.05rem; }
   .muted { color: var(--muted); font-size: 0.85rem; margin: 0.25rem 0 0; }
   .err { color: #fca5a5; font-size: 0.88rem; margin: 0; }
   .ok { color: #86efac; font-size: 0.88rem; margin: 0; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.25rem; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; }
-  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; display: flex; flex-direction: column; gap: 0.2rem; }
-  .kpi strong { font-size: 1.55rem; color: var(--accent); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.2rem; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 0.7rem; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0.95rem; display: flex; flex-direction: column; gap: 0.2rem; }
+  .kpi strong { font-size: 1.5rem; color: var(--accent); }
   .kpi span { font-size: 0.8rem; color: var(--muted); }
-  form { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.8rem; }
+  form { display: flex; flex-direction: column; gap: 0.7rem; margin-top: 0.8rem; }
   .row-form { flex-direction: row; flex-wrap: wrap; }
-  .row-form input { flex: 1; min-width: 170px; }
+  .row-form input { flex: 1; min-width: 165px; }
   .stack-form label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.84rem; color: var(--muted); }
   input, select {
     background: var(--bg);
@@ -508,31 +686,34 @@
     border-radius: 8px;
     padding: 0.55rem 0.7rem;
     font: inherit;
-    font-size: 0.9rem;
+    font-size: 0.88rem;
   }
   button, .btn-sec {
     background: var(--accent);
     color: #111114;
     border: none;
     border-radius: 8px;
-    padding: 0.55rem 0.95rem;
+    padding: 0.55rem 0.9rem;
     font: inherit;
     font-weight: 700;
-    font-size: 0.88rem;
+    font-size: 0.86rem;
     cursor: pointer;
     text-decoration: none;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
   }
   .btn-sec { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
   .btn-danger { background: transparent; color: #fca5a5; border: 1px solid #7f1d1d; }
-  .small { padding: 0.35rem 0.65rem; font-size: 0.8rem; }
-  .table-wrap { overflow-x: auto; margin-top: 0.9rem; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 0.6rem 0.7rem; border-bottom: 1px solid var(--line); font-size: 0.88rem; }
-  th { font-size: 0.74rem; text-transform: uppercase; color: var(--muted); }
-  .mono-sub { font-family: ui-monospace, monospace; font-size: 0.78rem; color: var(--accent); }
-  .act-cell { display: flex; gap: 0.4rem; justify-content: flex-end; }
+  .small { padding: 0.38rem 0.7rem; font-size: 0.8rem; }
+  .mono-sub { font-family: ui-monospace, monospace; font-size: 0.78rem; color: var(--accent); word-break: break-all; }
+  .act-cell { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  .links-list { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem; }
+  .link-card { background: var(--bg); border: 1px solid var(--line); border-radius: 11px; padding: 0.9rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  .link-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; }
+  .link-metrics { font-size: 0.82rem; color: #d4d4d8; }
+  .link-edit-form { flex-direction: row; flex-wrap: wrap; margin-top: 0; gap: 0.5rem; }
+  .link-edit-form input { flex: 1; min-width: 190px; }
   .visitors { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.8rem; }
   .visitor-card { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.55rem; }
   .v-head { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
@@ -540,4 +721,38 @@
   .v-stats { font-size: 0.82rem; color: #d4d4d8; }
   .v-form { flex-direction: row; flex-wrap: wrap; margin-top: 0; }
   .v-form input { flex: 1; min-width: 170px; }
+  .modal-backdrop[hidden] { display: none; }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    z-index: 999;
+  }
+  .modal-card {
+    width: min(24rem, 100%);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
+  .qr-stage {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 0.85rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 280px;
+    color: #111114;
+  }
+  .qr-stage img { width: 100%; max-width: 280px; height: auto; display: block; }
+  .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
 </style>

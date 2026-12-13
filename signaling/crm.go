@@ -11,15 +11,18 @@ package main
 
 import (
 	"crypto/rand"
+	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/url"
 	"os"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -49,6 +52,7 @@ type CampaignLink struct {
 	Label     string    `json:"label"`
 	TargetURL string    `json:"targetUrl,omitempty"` // vazio = usa TapinDemoURL
 	Notes     string    `json:"notes,omitempty"`
+	Status    string    `json:"status,omitempty"` // ativo | visitada | negociando | fechou | arquivada
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -89,6 +93,7 @@ type LinkStats struct {
 	Label          string    `json:"label"`
 	TargetURL      string    `json:"targetUrl,omitempty"`
 	Notes          string    `json:"notes,omitempty"`
+	Status         string    `json:"status,omitempty"`
 	Views          int       `json:"views"`
 	UniqueVisitors int       `json:"uniqueVisitors"`
 	DemoClicks     int       `json:"demoClicks"`
@@ -600,10 +605,47 @@ func (s *CRMStore) CreateLink(slug, label, targetURL, notes string) (CampaignLin
 		Label:     label,
 		TargetURL: targetURL,
 		Notes:     strings.TrimSpace(notes),
+		Status:    "ativo",
 		CreatedAt: s.now(),
 	}
 	s.data.Links = append(s.data.Links, rec)
 	return rec, s.persistLocked()
+}
+
+// UpdateLink atualiza nome, notas, destino e status do pipeline de um link/loja.
+func (s *CRMStore) UpdateLink(slug, label, targetURL, notes, status string) (CampaignLink, error) {
+	slug = CleanSlug(slug)
+	if slug == "" {
+		return CampaignLink{}, errors.New("slug inválido")
+	}
+	switch status {
+	case "", "ativo", "visitada", "negociando", "fechou", "arquivada":
+	default:
+		return CampaignLink{}, errors.New("status de link inválido")
+	}
+	targetURL = strings.TrimSpace(targetURL)
+	if targetURL != "" && !validHTTPURL(targetURL) {
+		return CampaignLink{}, errors.New("URL de destino deve começar com http:// ou https://")
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.data.Links {
+		if s.data.Links[i].Slug == slug {
+			if l := strings.TrimSpace(label); l != "" {
+				s.data.Links[i].Label = l
+			}
+			s.data.Links[i].TargetURL = targetURL
+			s.data.Links[i].Notes = strings.TrimSpace(notes)
+			if status != "" {
+				s.data.Links[i].Status = status
+			} else if s.data.Links[i].Status == "" {
+				s.data.Links[i].Status = "ativo"
+			}
+			return s.data.Links[i], s.persistLocked()
+		}
+	}
+	return CampaignLink{}, errors.New("link não encontrado")
 }
 
 // DeleteLink remove um link cadastrado (não permite apagar o padrão "cartao").
@@ -666,12 +708,23 @@ func (s *CRMStore) UpdateSettings(demoURL, whatsappPhone string, clearWhatsApp b
 	return s.persistLocked()
 }
 
-// Overview devolve o ranking de links, lista de lojas/visitantes e eventos recentes.
+// Overview devolve o ranking de links, lista de lojas/visitantes e eventos recentes (todo o período).
 func (s *CRMStore) Overview(envWhatsApp string) CRMOverview {
+	return s.OverviewFiltered(envWhatsApp, 0)
+}
+
+// OverviewFiltered devolve o painel filtrado pelos últimos N dias (days <= 0 = todo o período).
+func (s *CRMStore) OverviewFiltered(envWhatsApp string, days int) CRMOverview {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.pruneOldIPsLocked(s.now()) {
+	now := s.now()
+	if s.pruneOldIPsLocked(now) {
 		_ = s.persistLocked()
+	}
+
+	var cutoff time.Time
+	if days > 0 {
+		cutoff = now.Add(-time.Duration(days) * 24 * time.Hour)
 	}
 
 	var out CRMOverview
@@ -691,32 +744,43 @@ func (s *CRMStore) Overview(envWhatsApp string) CRMOverview {
 	linkDurSum := make(map[string]int)
 	linkDurCnt := make(map[string]int)
 	for _, l := range s.data.Links {
+		st := l.Status
+		if st == "" {
+			st = "ativo"
+		}
 		linkMap[l.Slug] = &LinkStats{
 			Slug:      l.Slug,
 			Label:     l.Label,
 			TargetURL: l.TargetURL,
 			Notes:     l.Notes,
+			Status:    st,
 			CreatedAt: l.CreatedAt,
 		}
 		linkVisitors[l.Slug] = map[string]bool{}
 	}
 
-	// Agrega eventos por link e por visitante
+	// Agrega eventos dentro da janela escolhida
 	visViews := map[string]int{}
 	visDemo := map[string]int{}
 	visZap := map[string]int{}
 	visDur := map[string]int{}
 	allUnique := map[string]bool{}
 	totalDurSum, totalDurCnt := 0, 0
+	filteredEvents := make([]TrackEvent, 0, len(s.data.Events))
 
 	for _, ev := range s.data.Events {
+		if !cutoff.IsZero() && ev.At.Before(cutoff) {
+			continue
+		}
+		filteredEvents = append(filteredEvents, ev)
+
 		slug := ev.LinkSlug
 		if slug == "" {
 			slug = defaultLinkSlug
 		}
 		ls, ok := linkMap[slug]
 		if !ok {
-			ls = &LinkStats{Slug: slug, Label: slug}
+			ls = &LinkStats{Slug: slug, Label: slug, Status: "ativo"}
 			linkMap[slug] = ls
 			linkVisitors[slug] = map[string]bool{}
 		}
@@ -776,6 +840,9 @@ func (s *CRMStore) Overview(envWhatsApp string) CRMOverview {
 
 	out.Visitors = make([]VisitorSummary, 0, len(s.data.Visitors))
 	for _, v := range s.data.Visitors {
+		if !cutoff.IsZero() && v.LastSeen.Before(cutoff) {
+			continue
+		}
 		out.Visitors = append(out.Visitors, VisitorSummary{
 			Visitor:        v,
 			Views:          visViews[v.ID],
@@ -789,13 +856,97 @@ func (s *CRMStore) Overview(envWhatsApp string) CRMOverview {
 	})
 
 	// Últimos 30 eventos (mais recentes primeiro)
-	start := len(s.data.Events) - 30
+	start := len(filteredEvents) - 30
 	if start < 0 {
 		start = 0
 	}
-	out.Recent = make([]TrackEvent, 0, len(s.data.Events)-start)
-	for i := len(s.data.Events) - 1; i >= start; i-- {
-		out.Recent = append(out.Recent, s.data.Events[i])
+	out.Recent = make([]TrackEvent, 0, len(filteredEvents)-start)
+	for i := len(filteredEvents) - 1; i >= start; i-- {
+		out.Recent = append(out.Recent, filteredEvents[i])
 	}
 	return out
+}
+
+// ExportCSV escreve links, visitors ou events em CSV UTF-8 (com BOM para Excel).
+func (s *CRMStore) ExportCSV(w io.Writer, kind string, days int) error {
+	if _, err := io.WriteString(w, "\xef\xbb\xbf"); err != nil {
+		return err
+	}
+	cw := csv.NewWriter(w)
+	ov := s.OverviewFiltered("", days)
+
+	switch kind {
+	case "", "links":
+		_ = cw.Write([]string{"slug", "nome", "status", "visitas", "unicos", "demo", "whatsapp", "tempo_medio_seg", "anotacoes", "ultimo_acesso"})
+		for _, l := range ov.Links {
+			last := ""
+			if !l.LastAt.IsZero() {
+				last = l.LastAt.Format(time.RFC3339)
+			}
+			_ = cw.Write([]string{
+				l.Slug,
+				l.Label,
+				l.Status,
+				strconv.Itoa(l.Views),
+				strconv.Itoa(l.UniqueVisitors),
+				strconv.Itoa(l.DemoClicks),
+				strconv.Itoa(l.WhatsAppClicks),
+				strconv.Itoa(l.AvgDurationSec),
+				l.Notes,
+				last,
+			})
+		}
+	case "visitors":
+		_ = cw.Write([]string{"id", "nome", "status", "origem", "dispositivo", "ip_mascarado", "visitas", "demo", "whatsapp", "tempo_total_seg", "anotacoes", "ultimo_acesso"})
+		for _, v := range ov.Visitors {
+			_ = cw.Write([]string{
+				v.ID,
+				v.Label,
+				v.Status,
+				v.FirstLink,
+				v.Device,
+				v.IPMasked,
+				strconv.Itoa(v.Views),
+				strconv.Itoa(v.DemoClicks),
+				strconv.Itoa(v.WhatsAppClicks),
+				strconv.Itoa(v.TotalSec),
+				v.Notes,
+				v.LastSeen.Format(time.RFC3339),
+			})
+		}
+	case "events":
+		s.mu.Lock()
+		now := s.now()
+		var cutoff time.Time
+		if days > 0 {
+			cutoff = now.Add(-time.Duration(days) * 24 * time.Hour)
+		}
+		events := make([]TrackEvent, 0, len(s.data.Events))
+		for _, ev := range s.data.Events {
+			if !cutoff.IsZero() && ev.At.Before(cutoff) {
+				continue
+			}
+			events = append(events, ev)
+		}
+		s.mu.Unlock()
+
+		_ = cw.Write([]string{"data_utc", "tipo", "slug", "visitante_id", "duracao_seg", "ip_mascarado", "referer"})
+		for i := len(events) - 1; i >= 0; i-- {
+			ev := events[i]
+			_ = cw.Write([]string{
+				ev.At.Format(time.RFC3339),
+				ev.Kind,
+				ev.LinkSlug,
+				ev.VisitorID,
+				strconv.Itoa(ev.DurationSec),
+				ev.IPMasked,
+				ev.Referer,
+			})
+		}
+	default:
+		return errors.New("tipo de exportação inválido (use links, visitors ou events)")
+	}
+
+	cw.Flush()
+	return cw.Error()
 }

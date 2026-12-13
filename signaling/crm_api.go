@@ -3,7 +3,10 @@
 package main
 
 import (
+	"bytes"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -186,7 +189,59 @@ func (c *CRMAPI) handleAdmin(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case path == "/overview" && r.Method == http.MethodGet:
-		writeJSON(w, 200, c.crm.Overview(c.whatsappEnv))
+		days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+		if days < 0 || days > 3650 {
+			days = 0
+		}
+		writeJSON(w, 200, c.crm.OverviewFiltered(c.whatsappEnv, days))
+
+	case path == "/export.csv" && r.Method == http.MethodGet:
+		kind := strings.TrimSpace(r.URL.Query().Get("type"))
+		if kind == "" {
+			kind = "links"
+		}
+		days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+		if days < 0 || days > 3650 {
+			days = 0
+		}
+		var buf bytes.Buffer
+		if err := c.crm.ExportCSV(&buf, kind, days); err != nil {
+			writeJSON(w, 400, map[string]any{"error": err.Error()})
+			return
+		}
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="tapin-crm-`+kind+`.csv"`)
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(200)
+		_, _ = w.Write(buf.Bytes())
+
+	case strings.HasPrefix(path, "/qr/") && strings.HasSuffix(path, ".svg") && r.Method == http.MethodGet:
+		slug := CleanSlug(strings.TrimSuffix(strings.TrimPrefix(path, "/qr/"), ".svg"))
+		if slug == "" {
+			writeJSON(w, 400, map[string]any{"error": "slug inválido"})
+			return
+		}
+		baseURL := "https://victorhugo.info"
+		if host := strings.TrimSpace(r.Host); host != "" && !strings.HasPrefix(host, "127.0.0.1") && !strings.HasPrefix(host, "localhost") {
+			scheme := "https"
+			if proto := r.Header.Get("X-Forwarded-Proto"); proto == "http" || proto == "https" {
+				scheme = proto
+			}
+			baseURL = scheme + "://" + host
+		}
+		target := baseURL + "/tapin"
+		if slug != defaultLinkSlug {
+			target += "?l=" + url.QueryEscape(slug)
+		}
+		svg, err := RenderQRSVG(target)
+		if err != nil {
+			writeJSON(w, 400, map[string]any{"error": err.Error()})
+			return
+		}
+		w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte(svg))
 
 	case path == "/links" && r.Method == http.MethodPost:
 		var body struct {
@@ -200,6 +255,25 @@ func (c *CRMAPI) handleAdmin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		rec, err := c.crm.CreateLink(body.Slug, body.Label, body.TargetURL, body.Notes)
+		if err != nil {
+			writeJSON(w, 400, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, rec)
+
+	case strings.HasPrefix(path, "/links/") && r.Method == http.MethodPatch:
+		slug := strings.TrimPrefix(path, "/links/")
+		var body struct {
+			Label     string `json:"label"`
+			TargetURL string `json:"targetUrl"`
+			Notes     string `json:"notes"`
+			Status    string `json:"status"`
+		}
+		if err := jsonDecodeBody(w, r, &body); err != nil {
+			writeJSON(w, 400, map[string]any{"error": "corpo inválido"})
+			return
+		}
+		rec, err := c.crm.UpdateLink(slug, body.Label, body.TargetURL, body.Notes, body.Status)
 		if err != nil {
 			writeJSON(w, 400, map[string]any{"error": err.Error()})
 			return
