@@ -2,6 +2,7 @@
 import { db, Projects as ProjectsTable } from 'astro:db'
 import ThemeHead from '../../components/atoms/ThemeHead.astro'
 import Navbar from '../../components/organisms/Navbar.astro'
+import MobileNav from '../../components/organisms/MobileNav.astro'
 import Card from '../../components/atoms/Card.astro'
 import { Icon } from 'astro-icon/components'
 
@@ -110,44 +111,23 @@ const isIndexed = indexedProjects.has(slug)
         <div class="container">
           <div class="project-header">
             <h1 class="project-title">{project.title}</h1>
-            <div class="project-meta">
-              <div class="project-tags">
-                {
-                  project.tags.map((tag: string) => (
-                    <span class="tag">{tag}</span>
-                  ))
-                }
-              </div>
-            </div>
+            <p class="project-lead">{project.smallDescription}</p>
           </div>
 
           <div class="project-content">
             <div class="project-sidebar">
               <Card shadow="outset" class="project-info-card">
                 <div class="project-info">
-                  <div class="project-screenshot">
-                    <img
-                      src={project.images.length > 0
-                        ? `/${project.title.toLowerCase().replace(/\s+/g, '-')}/${project.images[0]}`
-                        : '/product_placeholder.jpg'}
-                      alt={`${project.title} screenshot`}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </div>
-
-                  <h2>{project.title}</h2>
-                  <p class="project-summary">{project.smallDescription}</p>
-
-                  <div class="project-tags">
-                    {
-                      project.tags.map((tag: string) => (
-                        <span class="tag" key={tag}>
-                          {tag}
-                        </span>
-                      ))
-                    }
-                  </div>
+                  {project.images.length > 0 && (
+                    <div class="project-screenshot">
+                      <img
+                        src={`/${slug}/${project.images[0]}`}
+                        alt={`Tela do projeto ${project.title}`}
+                        loading="eager"
+                        decoding="async"
+                      />
+                    </div>
+                  )}
 
                   <div class="project-actions">
                     {
@@ -158,7 +138,7 @@ const isIndexed = indexedProjects.has(slug)
                           rel="noopener noreferrer"
                           class="live-demo-link"
                         >
-                          Acessar <span class="arrow">→</span>
+                          Acessar projeto <span class="arrow">↗</span>
                         </a>
                       )
                     }
@@ -167,14 +147,14 @@ const isIndexed = indexedProjects.has(slug)
               </Card>
 
               <Card shadow="outset" class="tech-stack-card">
-                <h3>Technology Stack</h3>
+                <h3>Tecnologias</h3>
                 <div class="tech-grid">
                   {
                     project.tags.map((tech: string) => {
                       const iconName = getTechIconName(tech)
                       return (
-                        <div class="tech-item" key={tech}>
-                          <Icon name={iconName} size={20} />
+                        <div class="tech-item">
+                          <Icon name={iconName} size={18} />
                           <span class="tech-name">{tech}</span>
                         </div>
                       )
@@ -186,57 +166,34 @@ const isIndexed = indexedProjects.has(slug)
 
             <div class="project-main">
               <Card shadow="outset" class="details-card">
-                <h2>Detailed Description</h2>
+                <h2>Sobre o projeto</h2>
                 <div class="full-description">
                   {
-                    project.fullDescription.map(
-                      (paragraph: string, index: number) => (
-                        <p key={index}>{paragraph}</p>
-                      ),
-                    )
+                    project.fullDescription.map((paragraph: string) => (
+                      <p>{paragraph}</p>
+                    ))
                   }
+                </div>
+
+                <div class="project-cta-box">
+                  <div>
+                    <strong>Quer construir algo parecido para o seu negócio?</strong>
+                    <p>Sistemas sob medida, catálogos digitais e soluções enxutas rodando no ar.</p>
+                  </div>
+                  <a href="/#contact" class="cta-link">Falar comigo →</a>
                 </div>
               </Card>
             </div>
           </div>
 
           <div class="project-navigation">
-            <a href="/#projects" class="back-btn">← Back to Portfolio</a>
+            <a href="/#projects" class="back-btn">← Voltar para os projetos</a>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- Fixed Navigation Menu -->
-    <div
-      class="fixed bottom-4 right-4 gap-1 flex flex-col transition-all duration-500 opacity-100"
-      id="navmenu"
-    >
-      <div class="flex flex-row gap-1">
-        <a
-          class="w-14 h-14 rounded-tl-2xl text-white bg-orange-600 hover:bg-orange-500 flex justify-center items-center transition-colors"
-          href="#hero"
-          title="Home">🏠</a
-        >
-        <a
-          class="w-14 h-14 rounded-tr-2xl text-white bg-orange-600 hover:bg-orange-500 flex justify-center items-center transition-colors"
-          href="#projects"
-          title="Projects">💼</a
-        >
-      </div>
-      <div class="flex flex-row gap-1">
-        <a
-          class="w-14 h-14 rounded-bl-2xl text-white bg-orange-600 hover:bg-orange-500 flex justify-center items-center transition-colors"
-          href="#about"
-          title="About">👤</a
-        >
-        <a
-          class="w-14 h-14 rounded-br-2xl text-white bg-orange-600 hover:bg-orange-500 flex justify-center items-center transition-colors"
-          href="#contact"
-          title="Contact">📧</a
-        >
-      </div>
-    </div>
+    <MobileNav />
 
     <script>
       // Image loading optimization for project detail
@@ -340,6 +297,56 @@ const isIndexed = indexedProjects.has(slug)
     font-size: 0.9rem;
     transition: color 0.2s ease;
     padding: 0.5rem 0;
+  }
+
+  .project-lead {
+    max-width: 64ch;
+    margin: 0.75rem auto 0;
+    color: var(--text-secondary);
+    font-size: 1.04rem;
+    line-height: 1.6;
+  }
+
+  .project-cta-box {
+    margin-top: 2rem;
+    padding: 1.25rem 1.4rem;
+    border-radius: 12px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .project-cta-box strong {
+    display: block;
+    color: var(--text-primary);
+    font-size: 0.98rem;
+  }
+
+  .project-cta-box p {
+    margin: 0.25rem 0 0;
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+  }
+
+  .cta-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.65rem 1.15rem;
+    border-radius: 9px;
+    background: var(--text-accent);
+    color: #ffffff;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .cta-link:hover {
+    filter: brightness(1.06);
   }
 
   .live-demo-link:hover {
