@@ -5,8 +5,19 @@ import Contact from '../../components/organisms/Contact.astro'
 describe('Contact', () => {
   it('renders the contact section with links only (no form)', async () => {
     await render(<Contact />)
-    expect(screen.getByText("Let's Connect")).toBeTruthy()
+    expect(screen.getByText('Vamos conversar')).toBeTruthy()
     expect(document.querySelector('form')).toBeNull()
+  })
+
+  it('never prints the WhatsApp number in the HTML', async () => {
+    await render(<Contact />)
+    const html = document.body.innerHTML
+    expect(html).not.toContain('wa.me')
+    expect(html).not.toContain('99563')
+    // é um botão (o link só chega depois do clique), não um <a> com número
+    const btn = screen.getByText('WhatsApp').closest('button')
+    expect(btn).toBeTruthy()
+    expect(document.querySelector('a[href*="whatsapp"]')).toBeNull()
   })
 
   it('renders email, LinkedIn and GitHub links', async () => {

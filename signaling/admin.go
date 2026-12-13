@@ -152,7 +152,7 @@ func (a *AdminAPI) setSessionCookie(w http.ResponseWriter, r *http.Request, toke
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    token,
-		Path:     "/reuniao",
+		Path:     "/",
 		HttpOnly: true,
 		Secure:   secure,
 		SameSite: http.SameSiteStrictMode,
@@ -214,6 +214,7 @@ func (a *AdminAPI) handle(w http.ResponseWriter, r *http.Request) {
 
 	case path == "/logout" && r.Method == http.MethodPost:
 		a.sessions.Invalidate(tokenFromRequest(r))
+		http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", MaxAge: -1})
 		http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/reuniao", MaxAge: -1})
 		w.WriteHeader(204)
 

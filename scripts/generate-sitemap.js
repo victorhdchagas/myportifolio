@@ -13,8 +13,15 @@ const baseURL = (process.env.SITE_URL || 'https://victorhugo.info').replace(
   ''
 )
 
-// Rotas privadas que não devem aparecer no sitemap (nem nos buscadores).
-const hiddenRoutes = new Set(['/reuniao/', '/reuniao/admin/'])
+// Rotas privadas ou de histórico que não devem entrar no sitemap.
+// Apenas projetos principais (publiquei) entram na indexação do Google.
+const hiddenRoutes = new Set([
+  '/reuniao/',
+  '/reuniao/admin/',
+  '/tapin/',
+  '/tapin/admin/',
+])
+const indexedProjectRoutes = new Set(['/projects/publiquei/'])
 
 function collectRoutes(dir, routes = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -25,6 +32,7 @@ function collectRoutes(dir, routes = []) {
       const rel = path.relative(distDir, dir).split(path.sep).join('/')
       const route = rel === '' ? '/' : `/${rel}/`
       if (hiddenRoutes.has(route)) continue
+      if (route.startsWith('/projects/') && !indexedProjectRoutes.has(route)) continue
       routes.push({ route, mtime: fs.statSync(full).mtime })
     }
   }

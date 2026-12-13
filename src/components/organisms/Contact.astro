@@ -32,7 +32,7 @@ const nostrUrl = nostrNpub ? `https://snort.social/p/${nostrNpub}` : null
     <p class="section-subtitle">{subtitle}</p>
 
     <div class="contact-info">
-      <h3>Let's Connect</h3>
+      <h3>Vamos conversar</h3>
 
       <div class="contact-details">
         <a class="contact-item" href={`mailto:${email}`}>
@@ -42,6 +42,16 @@ const nostrUrl = nostrNpub ? `https://snort.social/p/${nostrNpub}` : null
             <span>{email}</span>
           </div>
         </a>
+
+        {/* O número não vai no HTML (evita raspagem): o servidor devolve o
+            link wa.me só depois do clique, e registra o interesse no CRM. */}
+        <button class="contact-item contact-item--button" id="whatsapp-btn" type="button">
+          <div class="contact-icon">💬</div>
+          <div>
+            <strong>WhatsApp</strong>
+            <span id="whatsapp-hint">clique para abrir a conversa</span>
+          </div>
+        </button>
 
         <a
           class="contact-item"
@@ -174,6 +184,21 @@ const nostrUrl = nostrNpub ? `https://snort.social/p/${nostrNpub}` : null
     word-break: break-all;
   }
 
+  /* Botão do WhatsApp com a mesma cara dos links de contato */
+  .contact-item--button {
+    width: 100%;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    color: inherit;
+    appearance: none;
+  }
+
+  .contact-item--button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
   @media (max-width: 768px) {
     .section-title {
       font-size: 2rem;
@@ -184,3 +209,32 @@ const nostrUrl = nostrNpub ? `https://snort.social/p/${nostrNpub}` : null
     }
   }
 </style>
+
+<script>
+  const btn = document.getElementById('whatsapp-btn') as HTMLButtonElement | null
+  const hint = document.getElementById('whatsapp-hint')
+
+  btn?.addEventListener('click', async () => {
+    btn.disabled = true
+    try {
+      const resp = await fetch('/api/contact/whatsapp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source: 'contato',
+          text: 'Olá Victor! Vim pelo seu site victorhugo.info.',
+        }),
+      })
+      const data = (await resp.json().catch(() => null)) as { url?: string } | null
+      if (resp.ok && data?.url) {
+        window.open(data.url, '_blank', 'noopener,noreferrer')
+        return
+      }
+      if (hint) hint.textContent = 'indisponível agora — use o e-mail ao lado'
+    } catch {
+      if (hint) hint.textContent = 'sem conexão — use o e-mail ao lado'
+    } finally {
+      btn.disabled = false
+    }
+  })
+</script>

@@ -338,8 +338,13 @@ func handleWS(hub *Hub, store *Store, w http.ResponseWriter, r *http.Request) {
 // Rotas e main.
 
 // buildMux monta o roteamento: WS em /reuniao/ws, API admin em
-// /reuniao/admin/api/*. O nginx roteia os dois paths pra cá.
+// /reuniao/admin/api/*, e CRM de links em /api/crm/*, /api/contact/* e
+// /tapin/admin/api/*. O nginx roteia esses prefixos para cá.
 func buildMux(store *Store, hub *Hub) *http.ServeMux {
+	return buildFullMux(store, hub, nil, "")
+}
+
+func buildFullMux(store *Store, hub *Hub, crm *CRMStore, whatsappEnv string) *http.ServeMux {
 	api := &AdminAPI{
 		store:    store,
 		hub:      hub,
@@ -352,29 +357,46 @@ func buildMux(store *Store, hub *Hub) *http.ServeMux {
 		handleWS(hub, store, w, r)
 	})
 	mux.HandleFunc("/reuniao/admin/api/", api.handle)
+
+	if crm != nil {
+		crmAPI := &CRMAPI{
+			crm:         crm,
+			admin:       api,
+			whatsappEnv: whatsappEnv,
+			zapRL:       NewRateLimiter(),
+		}
+		mux.HandleFunc("/api/crm/", crmAPI.handlePublic)
+		mux.HandleFunc("/api/contact/", crmAPI.handlePublic)
+		mux.HandleFunc("/tapin/admin/api/", crmAPI.handleAdmin)
+	}
 	return mux
 }
 
 func main() {
 	addr := flag.String("addr", envOr("SCREENSHARE_ADDR", ":8080"), "endereço de escuta")
-	dataDir := flag.String("data", envOr("SCREENSHARE_DATA_DIR", "/data"), "diretório do keys.json (volume)")
+	dataDir := flag.String("data", envOr("SCREENSHARE_DATA_DIR", "/data"), "diretório de persistência (volume)")
 	flag.Parse()
 
-	if err := EnsureDir(*dataDir); err != nil {
+	if err := EnsureDir(filepath.Join(*dataDir, "keys.json")); err != nil {
 		log.Fatalf("diretório de dados %s inacessível: %v (monte o volume no CasaOS)", *dataDir, err)
 	}
 	store, err := OpenStore(filepath.Join(*dataDir, "keys.json"))
 	if err != nil {
 		log.Fatalf("abrir store: %v", err)
 	}
+	crm, err := OpenCRMStore(filepath.Join(*dataDir, "crm.json"))
+	if err != nil {
+		log.Fatalf("abrir crm store: %v", err)
+	}
 	if !store.AdminConfigured() {
-		log.Printf("aviso: admin não configurado — acesse /reuniao/admin no primeiro uso para definir a senha")
+		log.Printf("aviso: admin não configurado — acesse /reuniao/admin ou /tapin/admin no primeiro uso para definir a senha")
 	}
 
 	hub := &Hub{rooms: make(map[string]map[string]*peer)}
+	whatsappEnv := os.Getenv("PORTFOLIO_WHATSAPP")
 
-	log.Printf("signaling escutando em %s (dados em %s)", *addr, *dataDir)
-	if err := http.ListenAndServe(*addr, buildMux(store, hub)); err != nil {
+	log.Printf("signaling+crm escutando em %s (dados em %s)", *addr, *dataDir)
+	if err := http.ListenAndServe(*addr, buildFullMux(store, hub, crm, whatsappEnv)); err != nil {
 		log.Fatalf("servidor caiu: %v", err)
 	}
 }

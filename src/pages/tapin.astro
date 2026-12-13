@@ -1,0 +1,345 @@
+---
+// Esteira pública do QR Code do cartão (/tapin e /tapin/<slug>).
+// Registra visita, tempo na página e cliques (demo / WhatsApp) no CRM em Go.
+// Nenhum número de WhatsApp aparece no HTML: só é entregue após clique real.
+---
+
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#141417" />
+    <title>TapIn — O sinal que você pediu</title>
+    <meta
+      name="description"
+      content="Catálogo digital com QR Code e avisos diretos no celular do seu cliente, sem taxa de aplicativo."
+    />
+  </head>
+
+  <body>
+    <main class="wrap">
+      <div class="card">
+        <div class="top">
+          <span class="pill">TAPIN · O SINAL QUE VOCÊ PEDIU</span>
+          <a href="/" class="brand">victorhugo.info</a>
+        </div>
+
+        <h1>Seu comércio no celular do cliente, sem taxa de app.</h1>
+        <p class="lead">
+          O cliente aponta a câmera para o QR Code no balcão, vê seus produtos e
+          escolhe do que quer ser avisado — sem cadastro, sem comissão por venda.
+        </p>
+
+        <ul class="points">
+          <li>
+            <strong>QR Code no balcão ou embalagem</strong>
+            <span>Cliente abre em segundos, sem instalar nada obrigatório.</span>
+          </li>
+          <li>
+            <strong>Aviso direto quando sai novidade</strong>
+            <span>Pão quente, promoção do dia ou reposição direto na tela de quem pediu.</span>
+          </li>
+          <li>
+            <strong>Pronto em poucos dias</strong>
+            <span>Eu monto o catálogo, configuro tudo e entrego o QR pronto para uso.</span>
+          </li>
+        </ul>
+
+        <div class="actions">
+          <button id="demo-btn" type="button" class="btn-primary">
+            Abrir catálogo de demonstração →
+          </button>
+          <button id="zap-btn" type="button" class="btn-secondary">
+            💬 Falar com Victor no WhatsApp
+          </button>
+        </div>
+
+        <p id="status-msg" class="status" hidden></p>
+
+        <footer>
+          <span>Feito por <strong>Victor Hugo</strong></span>
+          <a href="/">Ver portfólio</a>
+        </footer>
+      </div>
+    </main>
+
+    <script>
+      ;(function () {
+        // Link geral do cartão é /tapin; lojas específicas usam /tapin?l=<slug>
+        const params = new URLSearchParams(window.location.search)
+        const slug = (params.get('l') || 'cartao').trim()
+
+        const startedAt = Date.now()
+        let leaveSent = false
+
+        function sendLeave() {
+          if (leaveSent) return
+          leaveSent = true
+          const sec = Math.max(1, Math.round((Date.now() - startedAt) / 1000))
+          const payload = JSON.stringify({
+            slug,
+            kind: 'leave',
+            durationSec: sec,
+          })
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon(
+              '/api/crm/event',
+              new Blob([payload], { type: 'application/json' })
+            )
+          } else {
+            fetch('/api/crm/event', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: payload,
+              keepalive: true,
+            }).catch(() => {})
+          }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') sendLeave()
+        })
+        window.addEventListener('pagehide', sendLeave)
+
+        // Registra a visita ao abrir o QR/link
+        fetch('/api/crm/visit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug, referer: document.referrer || '' }),
+        }).catch(() => {})
+
+        const demoBtn = document.getElementById('demo-btn') as HTMLButtonElement
+        const zapBtn = document.getElementById('zap-btn') as HTMLButtonElement
+        const statusEl = document.getElementById('status-msg')!
+
+        function showStatus(msg: string) {
+          statusEl.textContent = msg
+          statusEl.hidden = !msg
+        }
+
+        demoBtn.addEventListener('click', async () => {
+          demoBtn.disabled = true
+          showStatus('Abrindo demonstração…')
+          try {
+            const resp = await fetch('/api/crm/event', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ slug, kind: 'demo_click' }),
+            })
+            const data = (await resp.json().catch(() => ({}))) as {
+              url?: string
+              error?: string
+            }
+            if (resp.ok && data.url) {
+              sendLeave()
+              window.location.href = data.url
+              return
+            }
+            showStatus(data.error || 'Não foi possível abrir a demonstração agora.')
+          } catch {
+            showStatus('Sem resposta do servidor agora. Tente novamente.')
+          } finally {
+            demoBtn.disabled = false
+          }
+        })
+
+        zapBtn.addEventListener('click', async () => {
+          zapBtn.disabled = true
+          showStatus('Preparando contato…')
+          try {
+            const resp = await fetch('/api/crm/event', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                slug,
+                kind: 'whatsapp_click',
+                text: `Olá Victor! Vi o TapIn (${slug}) e quero saber mais.`,
+              }),
+            })
+            const data = (await resp.json().catch(() => ({}))) as {
+              url?: string
+              error?: string
+            }
+            if (resp.ok && data.url) {
+              showStatus('')
+              window.open(data.url, '_blank', 'noopener,noreferrer')
+              return
+            }
+            showStatus(
+              data.error || 'Contato indisponível no momento — escreva para contato@victorhugo.info.'
+            )
+          } catch {
+            showStatus('Erro de rede — escreva para contato@victorhugo.info.')
+          } finally {
+            zapBtn.disabled = false
+          }
+        })
+      })()
+    </script>
+  </body>
+</html>
+
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    min-height: 100vh;
+    background: #141417;
+    color: #fafafa;
+    font-family:
+      'Inter',
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 1rem;
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 34rem;
+  }
+
+  .card {
+    background: #1b1b20;
+    border: 1px solid #2b2b33;
+    border-bottom: 4px solid #d4855c;
+    border-radius: 18px;
+    padding: 1.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    background: #241b17;
+    border: 1px solid #d4855c;
+    color: #d4855c;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+
+  .brand {
+    color: #a1a1aa;
+    font-size: 0.82rem;
+    text-decoration: none;
+    font-family: ui-monospace, monospace;
+  }
+
+  h1 {
+    font-size: 1.65rem;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+  }
+
+  .lead {
+    color: #b4b4be;
+    font-size: 0.98rem;
+    line-height: 1.55;
+  }
+
+  .points {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+    border-radius: 12px;
+    background: #141417;
+    border: 1px solid #26262e;
+  }
+
+  .points li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .points strong {
+    font-size: 0.92rem;
+    color: #f4f4f5;
+  }
+
+  .points span {
+    font-size: 0.84rem;
+    color: #9ca3af;
+    line-height: 1.4;
+  }
+
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+
+  button {
+    width: 100%;
+    padding: 0.9rem 1.1rem;
+    border-radius: 12px;
+    font: inherit;
+    font-weight: 700;
+    font-size: 0.98rem;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+  }
+
+  button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  .btn-primary {
+    background: #d4855c;
+    color: #141417;
+    border: none;
+  }
+
+  .btn-secondary {
+    background: transparent;
+    color: #fafafa;
+    border: 1px solid #383844;
+  }
+
+  .status {
+    font-size: 0.85rem;
+    color: #d4855c;
+    text-align: center;
+  }
+
+  footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 0.9rem;
+    border-top: 1px solid #26262e;
+    font-size: 0.82rem;
+    color: #8b8b96;
+  }
+
+  footer a {
+    color: #d4855c;
+    text-decoration: none;
+    font-weight: 600;
+  }
+</style>

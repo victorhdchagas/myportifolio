@@ -12,5 +12,17 @@ export default defineConfig({
     service: {
       entrypoint: 'astro/assets/services/sharp'
     }
+  },
+  vite: {
+    server: {
+      proxy: {
+        // Rotas dinâmicas vão para o servidor Go de signaling/ (CRM de links
+        // e admin). Em produção quem faz esse papel é o nginx.conf. Suba o Go
+        // com scripts/dev-local.sh antes do `pnpm dev`.
+        '/api/': 'http://127.0.0.1:8090',
+        '/reuniao/admin/api/': 'http://127.0.0.1:8090',
+        '/tapin/admin/api/': 'http://127.0.0.1:8090'
+      }
+    }
   }
 });
