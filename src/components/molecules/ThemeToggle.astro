@@ -81,7 +81,11 @@
     })
 
     function setTheme(theme: string) {
-      document.documentElement.setAttribute('data-theme', theme)
+      const root = document.documentElement
+      root.setAttribute('data-theme', theme)
+      // mesmo tratamento do script anti-flash do <head>: o canvas nativo
+      // (rolagem, campos) acompanha o tema escolhido
+      root.style.colorScheme = theme
       localStorage.setItem('theme', theme)
 
       // Update toggle button visual state

@@ -1,0 +1,24 @@
+07:46:11 [types] Generated 1ms
+07:46:12 [astro:db] New local database created.
+07:46:12 [astro:db] Seeded database.
+07:46:12 [content] Syncing content
+07:46:12 [content] Synced content
+07:46:12 [vite] Re-optimizing dependencies because vite config has changed
+
+ astro  v5.15.2 ready in 1885 ms
+
+┃ Local    http://127.0.0.1:4329/
+
+07:46:12 watching for file changes...
+07:46:15 [200] / 48ms
+07:46:15 [200] / 10ms
+07:46:16 [200] / 8ms
+07:46:18 [200] / 12ms
+07:46:24 [200] /adrift-notes/ 20ms
+07:46:27 [200] /adrift-notes/ 19ms
+07:46:33 [200] /adrift-notes/sobre-conexoes-ssh/ 14ms
+07:46:35 [200] /adrift-notes/sobre-conexoes-ssh/ 14ms
+07:46:42 [200] /projects/publiquei/ 10ms
+07:46:44 [200] /projects/publiquei/ 12ms
+07:46:50 [200] /projects/roletronic/ 14ms
+07:46:53 [200] /projects/roletronic/ 9ms
